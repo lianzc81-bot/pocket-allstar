@@ -6,7 +6,7 @@
 
 [![Online Demo](https://img.shields.io/badge/立即开玩-Cloudflare_Pages-f97316?style=for-the-badge&logo=cloudflare&logoColor=white)](https://legend-pack-league.pages.dev)
 [![Android APK](https://img.shields.io/badge/Android_APK-下载安装包-22c55e?style=for-the-badge&logo=android&logoColor=white)](https://github.com/lianzc81-bot/pocket-allstar/releases/latest)
-[![Version](https://img.shields.io/badge/Version-v2.9.5-3b82f6?style=for-the-badge)](./version.json)
+[![Version](https://img.shields.io/badge/Version-v2.9.6-3b82f6?style=for-the-badge)](./version.json)
 [![Players](https://img.shields.io/badge/全明星图鉴-100_位球星-10b981?style=for-the-badge)](./球员名单.md)
 
 [🎮 在线试玩](https://legend-pack-league.pages.dev) · [📱 安卓 APK 下载](https://github.com/lianzc81-bot/pocket-allstar/releases/latest) · [📸 截图预览](#-游戏截图预览) · [📋 100人球员名单](./球员名单.md) · [✨ 核心玩法](#-核心玩法)
@@ -170,6 +170,11 @@ python -m http.server 8080
 ---
 
 ## 📝 近期更新日志
+
+### `v2.9.6`
+- **✨ 批量合成 / 进阶全卡片展示**：一键进阶、一键合成球员与一键打造护具时，结果弹窗以多卡网格完整呈现全部产出
+- **🃏 战术卡全开放自由搭配**：全部 15 张流派战术卡直接开放，随时自由装备/切换最多 6 张
+- **🔥 赛事难度上调 & 精简阵容界面**：大幅提升季后赛各轮、总决赛与隐藏草根挑战难度，并移除预设阵容栏
 
 ### `v2.9.5`
 - **🛠️ 修复草根觉醒排版比例**：为 `.awaken-card` 固定 `60px` 头像三栏网格与防挤压按钮，手机竖屏与平板横屏显示比例完全对齐

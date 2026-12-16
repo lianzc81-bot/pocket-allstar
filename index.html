@@ -73,12 +73,6 @@
       <div class="tab-content active" id="tab-lineup">
         <div class="starting-five-strip" id="starting-five-strip"></div>
         <div class="lineup-system-bar" id="lineup-system-bar" title="点击查看全部五大阵容体系条件与效果"></div>
-        <div class="preset-bar" id="lineup-preset-bar">
-          <button type="button" class="preset-btn active" data-preset="0">💰 挂机</button>
-          <button type="button" class="preset-btn" data-preset="1">🚀 推图</button>
-          <button type="button" class="preset-btn" data-preset="2">👑 精英</button>
-          <button type="button" class="preset-save-btn" id="btn-save-preset" title="将当前首发保存到选中的预设位">💾 存当前阵容</button>
-        </div>
 
         <div class="toolbar-row">
           <div class="toolbar-left">
@@ -522,25 +516,15 @@
       </div>
     </div>
 
-    <!-- MODAL 11: Roguelike Tactic Card 3-Pick-1 Draft & Active Deck -->
+    <!-- MODAL 11: Free-Select Tactic Card Loadout (All 15 Unlocked) -->
     <div class="modal-backdrop hidden" id="tactic-modal">
       <div class="detail-sheet tactic-sheet">
         <div class="detail-head">
-          <span class="sec-title" id="tactic-modal-title">🃏 局内战术板</span>
+          <span class="sec-title" id="tactic-modal-title">🃏 自由战术板（0/6）</span>
           <button class="mini-icon-btn" id="btn-close-tactic">✕</button>
         </div>
-        <div class="tactic-draft-section hidden" id="tactic-draft-section">
-          <div class="tactic-draft-hint" id="tactic-draft-hint">三选一强化本轮王朝打法（重复选中可升至 Lv.2 效果翻倍！）</div>
-          <div class="tactic-choices-grid" id="tactic-choices-grid"></div>
-          <button class="big-btn secondary tactic-reroll-btn" id="btn-reroll-tactic">🎲 免费刷新一次</button>
-        </div>
-        <div class="tactic-deck-section">
-          <div class="tactic-deck-head">
-            <span id="tactic-deck-title">已激活战术（0/6）</span>
-            <span class="tactic-deck-sub">每通关 3 关获 1 次三选一</span>
-          </div>
-          <div class="tactic-deck-list" id="tactic-deck-list"></div>
-        </div>
+        <div class="tactic-draft-hint" id="tactic-draft-hint">全部 15 张战术卡已开放 · 点击卡片自由装备或卸下（最多同时装备 6 张）</div>
+        <div class="tactic-choices-grid" id="tactic-choices-grid"></div>
       </div>
     </div>
 

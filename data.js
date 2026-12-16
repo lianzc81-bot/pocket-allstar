@@ -749,11 +749,11 @@ export const LINEUP_SYSTEMS = [
 
 // ================= v2.9.4 SEASON PLAYOFFS & CHAMPIONSHIP =================
 export const SEASON_ROUNDS = [
-  { idx: 0, id: 'regular',    name: '常规赛排位战', icon: '🏀', powerMult: 0.72, rewardCash: 3500,  tickets: 2, gear: 0 },
-  { idx: 1, id: 'first_rnd',  name: '季后赛首轮',   icon: '⚔️', powerMult: 0.92, rewardCash: 6500,  tickets: 3, gear: 0 },
-  { idx: 2, id: 'semis',      name: '分区半决赛',   icon: '🔥', powerMult: 1.15, rewardCash: 11000, tickets: 4, gear: 1 },
-  { idx: 3, id: 'conf_final', name: '分区决赛',     icon: '⚡', powerMult: 1.42, rewardCash: 18000, tickets: 5, gear: 1 },
-  { idx: 4, id: 'finals',     name: 'NBA 总决赛',   icon: '🏆', powerMult: 1.75, rewardCash: 35000, tickets: 10, gear: 1, isFinals: true },
+  { idx: 0, id: 'regular',    name: '常规赛排位战', icon: '🏀', powerMult: 0.95, rewardCash: 5000,  tickets: 2, gear: 0 },
+  { idx: 1, id: 'first_rnd',  name: '季后赛首轮',   icon: '⚔️', powerMult: 1.35, rewardCash: 9500,  tickets: 3, gear: 0 },
+  { idx: 2, id: 'semis',      name: '分区半决赛',   icon: '🔥', powerMult: 1.85, rewardCash: 16000, tickets: 4, gear: 1 },
+  { idx: 3, id: 'conf_final', name: '分区决赛',     icon: '⚡', powerMult: 2.50, rewardCash: 26000, tickets: 5, gear: 1 },
+  { idx: 4, id: 'finals',     name: 'NBA 总决赛',   icon: '🏆', powerMult: 3.35, rewardCash: 50000, tickets: 10, gear: 1, isFinals: true },
 ];
 
 // ================= v2.9.4 GRASSROOTS ORIGINAL PLAYER AWAKENING =================
