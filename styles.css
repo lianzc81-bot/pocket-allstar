@@ -3675,16 +3675,25 @@ body {
   border: 2px solid var(--ink);
   border-radius: 13px;
   padding: 9px 10px;
-  display: flex;
+  display: grid;
+  grid-template-columns: 60px 1fr auto;
   align-items: center;
   gap: 10px;
+}
+.awaken-card .avatar-frame {
+  width: 60px;
+  height: 60px;
+  flex-shrink: 0;
+}
+.awaken-card .card-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .awaken-card.maxed {
   border-color: #fbbf24;
   background: linear-gradient(135deg, rgba(120, 53, 15, 0.35), rgba(27, 38, 70, 0.95));
 }
 .awaken-info {
-  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -3693,7 +3702,8 @@ body {
 .awaken-name-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 5px;
   font-size: 13px;
   font-weight: 900;
   color: #f8fafc;

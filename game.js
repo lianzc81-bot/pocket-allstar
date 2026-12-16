@@ -41,12 +41,10 @@ import { renderGearSVG } from './gearArt.js';
 import { sound } from './audio.js';
 
 const SAVE_KEY = 'legend_pack_league_v6_199_rare';
-const APP_VERSION = '2.9.4';
-const APP_BUILD = 2026121613;
+const APP_VERSION = '2.9.5';
+const APP_BUILD = 2026121614;
 const FALLBACK_CHANGELOG = [
-  '🏆 赛季与季后赛总冠军系统上线：设置移至右上角 ⚙️，底部新增「🏆 赛事」大页！打通 常规赛 → 首轮 → 半决赛 → 分区决赛 → 总决赛，夺冠赢 💍总冠军戒指（每枚永久全队能力+8%、钞票+8%）与十连券！',
-  '🏛️ 永久球队荣誉室 & 隐藏挑战：永久记录历届总冠军旗帜、FMVP/MVP/三分王与夺冠五虎；新增隐藏终极挑战「草根五虎 VS 全明星联队」，通关解锁永久草根冠军光环！',
-  '🌟 原创球星草根觉醒体系：老刀、老胡、老霍等 10 位原创球星开放 4 阶觉醒，解锁「篮板收割机 → 传奇·老刀」等专属进阶称号，最高永久能力 +150%！',
+  '🛠️ 修复「🌟 草根觉醒」页面球员头像与文字按钮比例错位问题，采用 60px 标准三栏网格排版，手机与平板显示均清晰整齐',
 ];
 
 let pendingUpdateInfo = null;
