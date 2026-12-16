@@ -6,7 +6,7 @@
 
 [![Online Demo](https://img.shields.io/badge/立即开玩-Cloudflare_Pages-f97316?style=for-the-badge&logo=cloudflare&logoColor=white)](https://legend-pack-league.pages.dev)
 [![Android APK](https://img.shields.io/badge/Android_APK-下载安装包-22c55e?style=for-the-badge&logo=android&logoColor=white)](https://github.com/lianzc81-bot/pocket-allstar/releases/latest)
-[![Version](https://img.shields.io/badge/Version-v2.9.1-3b82f6?style=for-the-badge)](./version.json)
+[![Version](https://img.shields.io/badge/Version-v2.9.2-3b82f6?style=for-the-badge)](./version.json)
 [![Players](https://img.shields.io/badge/全明星图鉴-100_位球星-10b981?style=for-the-badge)](./球员名单.md)
 
 [🎮 在线试玩](https://legend-pack-league.pages.dev) · [📱 安卓 APK 下载](https://github.com/lianzc81-bot/pocket-allstar/releases/latest) · [📸 截图预览](#-游戏截图预览) · [📋 100人球员名单](./球员名单.md) · [✨ 核心玩法](#-核心玩法)
@@ -170,6 +170,11 @@ python -m http.server 8080
 ---
 
 ## 📝 近期更新日志
+
+### `v2.9.2`
+- **⚡ 一键上阵按继承后战力选人**：自动评估无损继承等级后的真实战力并一键完成等级继承，避免新抽 S 超巨被埋没
+- **🛡️ 词条护具默认保护 & 机制修复**：一键选中/打造自动跳过已带传奇词条的护具；统一 4x 倍速下的关键时刻计时；球星绝技触发改为真正的 100% 必中
+- **📊 精英关战报 & 📋 3 套阵容预设**：精英关超时弹出详细战报（得分差距、命中率、队内 MVP 与克制建议）；新增「💰挂机 / 🚀推图 / 👑精英」三套阵容预设一键切换
 
 ### `v2.9.1`
 - **🔥 优化阵容体系展示与说明**：将体系状态条移至首发五虎卡片下方；点击状态条或右侧 `!` 弹出全部 5 大阵容体系详情，清晰展示当前首发构成统计、每个体系的触发条件、实时进度与加成效果

@@ -38,11 +38,12 @@ import { renderGearSVG } from './gearArt.js';
 import { sound } from './audio.js';
 
 const SAVE_KEY = 'legend_pack_league_v6_199_rare';
-const APP_VERSION = '2.9.1';
-const APP_BUILD = 2026121610;
+const APP_VERSION = '2.9.2';
+const APP_BUILD = 2026121611;
 const FALLBACK_CHANGELOG = [
-  '🔥 优化「五大阵容体系」显示位置：移至首发五虎卡片正下方，以单行紧凑状态条呈现，不遮挡首发视野',
-  '❗ 新增体系详情弹窗：点击状态条或右侧「!」即可查看当前首发风格统计，以及全部 5 个体系的触发条件、实时进度与加成效果',
+  '⚡ 一键上阵智能升级：按「无损继承等级后的预计战力」推荐最强球星，新抽的 1 级 S 超巨也能自动继承主力等级直接上阵！',
+  '🛡️ 护具词条保护 & 机制修复：一键打造默认跳过已带 水花/铁血/曼巴 词条的护具；统一 4x 倍速下关键时刻计时；球星绝技触发改为真正的 100% 必中',
+  '📊 精英关失败战报 + 📋 3 套阵容预设（挂机/推图/精英）：精英关超时自动弹出详细战报与克制建议，阵容页支持一键切换 3 套预设！',
 ];
 
 let pendingUpdateInfo = null;
@@ -90,6 +91,8 @@ function createInitialState() {
     },
     dupCards: {},
     lineup: { PG: 'pg_rookie', SG: 'sg_rookie', SF: 'sf_rookie', PF: 'pf_rookie', C: 'c_rookie' },
+    lineupPresets: [null, null, null],
+    activePresetIdx: 0,
     lockedPositions: { PG: false, SG: false, SF: false, PF: false, C: false },
     gearBag: [],
     redeemedCodes: [],
@@ -198,6 +201,10 @@ function loadState() {
       unlockedCodex: normCodex,
       dupCards: { ...(parsed.dupCards || {}) },
       lineup: normLineup,
+      lineupPresets: Array.isArray(parsed.lineupPresets) && parsed.lineupPresets.length === 3
+        ? parsed.lineupPresets.map(p => (p && typeof p === 'object' ? { ...p } : null))
+        : [null, null, null],
+      activePresetIdx: Math.max(0, Math.min(2, Number(parsed.activePresetIdx) || 0)),
       lockedPositions: { ...base.lockedPositions, ...(parsed.lockedPositions || {}) },
       gearBag: Array.isArray(parsed.gearBag) ? parsed.gearBag.map(migrateGearItem).filter(Boolean) : [],
       redeemedCodes: Array.isArray(parsed.redeemedCodes) ? parsed.redeemedCodes : [],
@@ -579,7 +586,7 @@ function getBulkLevelPlan(playerId) {
   return { levels, cost, affordable: true };
 }
 
-function getPlayerStats(playerId, includeGlobal = true) {
+function getPlayerStats(playerId, includeGlobal = true, previewLevel = null) {
   const p = PLAYER_MAP[playerId];
   const owned = state.roster[playerId] || makeRosterEntry();
   const gObj = getEffectiveGrade(playerId);
@@ -589,7 +596,8 @@ function getPlayerStats(playerId, includeGlobal = true) {
 
   // Uncapped base Power (scales infinitely with level + permanent Rebirth & Codex bonuses!)
   const rebirthMult = includeGlobal ? 1 + (state.rebirthPowerBonus || 0) : 1;
-  const rawBase = p.base * gObj.baseMult + (owned.level - 1) * perLv;
+  const effLv = previewLevel != null ? Math.max(1, previewLevel) : owned.level;
+  const rawBase = p.base * gObj.baseMult + (effLv - 1) * perLv;
   const basePower = Math.round(rawBase * (1 + cb.powerPct + codex.powerPct) * rebirthMult);
 
   const gearUnlocked = basePower >= GEAR_UNLOCK_POWER;
@@ -1412,6 +1420,7 @@ const shootout = {
   particles: [],
   popups: [],
   recentCash: [],
+  eliteStats: { shots: 0, makes: 0, threes: 0, dunks: 0, skills: 0, playerPts: {} },
 };
 
 function getHotTier(streak) {
@@ -1529,7 +1538,8 @@ function fireNextPlayerShot() {
   if (skillFired) hitChance += 0.35;
 
   hitChance = Math.max(0.36, Math.min(0.97, hitChance));
-  let made = (isClutch || isBuzzer) ? true : Math.random() < hitChance;
+  // Guaranteed-hit skills now truly guarantee a make (consistent with skill descriptions!)
+  let made = (isClutch || isBuzzer || skillFired) ? true : Math.random() < hitChance;
   let putbackSaved = false;
 
   if (!made && rules.putback_save && Math.random() < rules.putback_save + ruleBoost) {
@@ -1548,6 +1558,11 @@ function fireNextPlayerShot() {
       const rebirthCashMult = 1 + (state.rebirthCashBonus || 0);
       const codexCashPct = getCodexStats().cashPct || 0;
       const baseCash = cfg.baseShotCash * (1 + combo.cash + codexCashPct + (tb.cashMult || 0) + (sysB.cashMult || 0)) * rebirthCashMult;
+
+      if (cfg.isBoss) {
+        shootout.eliteStats.shots += 1;
+        if (skillFired) shootout.eliteStats.skills += 1;
+      }
 
       if (made) {
         recordDailyStat('shotsMade', 1);
@@ -1613,6 +1628,12 @@ function fireNextPlayerShot() {
         }
 
         shootout.score += pts;
+        if (cfg.isBoss) {
+          shootout.eliteStats.makes += 1;
+          if (shotType === 'three') shootout.eliteStats.threes += 1;
+          else shootout.eliteStats.dunks += 1;
+          shootout.eliteStats.playerPts[actor.id] = (shootout.eliteStats.playerPts[actor.id] || 0) + pts;
+        }
         recordCash(earned);
         shootout.netSwish = 1.0;
         if (shootout.clutchTimer <= 0) {
@@ -1724,8 +1745,46 @@ function resetStageRound() {
   shootout.score = 0;
   shootout.timeLeft = getStageConfig(state.stage).duration;
   shootout.balls = [];
+  shootout.eliteStats = { shots: 0, makes: 0, threes: 0, dunks: 0, skills: 0, playerPts: {} };
   document.getElementById('stage-clear-banner').classList.add('hidden');
   updateShootoutHUD();
+}
+
+function openEliteReportModal(failedStage, cfg, finalScore, stats) {
+  const modal = document.getElementById('elite-report-modal');
+  if (!modal) return;
+  const gap = Math.max(1, cfg.targetScore - finalScore);
+  const acc = stats.shots > 0 ? Math.round((stats.makes / stats.shots) * 100) : 0;
+
+  let mvpId = null, mvpPts = 0;
+  for (const [pid, pts] of Object.entries(stats.playerPts || {})) {
+    if (pts > mvpPts) { mvpPts = pts; mvpId = pid; }
+  }
+  const mvpPlayer = mvpId ? PLAYER_MAP[mvpId] : null;
+
+  document.getElementById('er-title').textContent = `📊 第 ${failedStage} 精英关战报`;
+  document.getElementById('er-score-banner').innerHTML = `
+    <div class="er-score-main">🏀 ${formatCompactNum(finalScore)} / ${formatCompactNum(cfg.targetScore)} 分</div>
+    <div class="er-score-gap">⏳ 超时未过关 · 仅差 ${formatCompactNum(gap)} 分（已退回第 ${failedStage - 1} 关发育）</div>
+  `;
+  document.getElementById('er-stats-grid').innerHTML = `
+    <div class="er-stat-cell"><span>投篮命中率</span><b>${acc}%</b></div>
+    <div class="er-stat-cell"><span>命中三分</span><b>${stats.threes}</b></div>
+    <div class="er-stat-cell"><span>命中扣篮</span><b>${stats.dunks}</b></div>
+    <div class="er-stat-cell"><span>绝技触发</span><b>${stats.skills}次</b></div>
+  `;
+  document.getElementById('er-mvp-box').textContent = mvpPlayer
+    ? `⭐ 本场队内得分王：${mvpPlayer.name}（贡献 +${formatCompactNum(mvpPts)} 分）`
+    : '⭐ 建议先升级首发球星再发起挑战';
+
+  const tips = [];
+  if (cfg.boss?.counterHint) tips.push(`🎯 克制思路：${cfg.boss.counterHint}`);
+  if (acc < 68) tips.push('💡 本场命中率偏低：注意保持首发体力充沛，或装备「精准制导」战术卡 / 均衡全能体系');
+  else if (gap / cfg.targetScore <= 0.2) tips.push('💡 差距很小！留满「🔥 关键时刻」进场，或再升 1~2 级主力即可稳过！');
+  else tips.push('💡 建议先在第 ' + (failedStage - 1) + ' 关挂机升级主力、穿戴/打造护具词条后再战');
+  document.getElementById('er-advice-box').innerHTML = tips.join('<br/>');
+
+  modal.classList.remove('hidden');
 }
 
 // ================= DRAW HALF-COURT (HiDPI CRISP SCALING OF 420x162 LOGICAL COURT) =================
@@ -1895,7 +1954,8 @@ function mainLoop(now) {
   lastFrame = now;
 
   if (shootout.clutchTimer > 0) {
-    shootout.clutchTimer = Math.max(0, shootout.clutchTimer - rawDt);
+    // Sync Clutch Time clock with game speed so 4x speed doesn't extend in-game Clutch duration
+    shootout.clutchTimer = Math.max(0, shootout.clutchTimer - rawDt * state.speed);
   }
 
   if (shootout.pausedTimer > 0) {
@@ -1907,12 +1967,14 @@ function mainLoop(now) {
       shootout.timeLeft -= rawDt * state.speed;
       if (shootout.timeLeft <= 0) {
         const failedElite = state.stage;
+        const snapScore = shootout.score;
+        const snapStats = { ...shootout.eliteStats, playerPts: { ...shootout.eliteStats.playerPts } };
         state.pendingEliteStage = failedElite;
         state.stage = Math.max(1, failedElite - 1);
         saveState();
         spawnPopup(HOOP_X, HOOP_Y + 26, `⏳ 精英关未过 · 回第${state.stage}关挂机`, '#fb7185');
-        showToast(`⏳ 第 ${failedElite} 精英关超时！已退回第 ${state.stage} 关挂机刷钱，随时可点「⚔️ 挑战精英关」再战`);
         resetStageRound();
+        openEliteReportModal(failedElite, cfg, snapScore, snapStats);
       }
     }
     const clutchSpeedMult = shootout.clutchTimer > 0 ? 2.0 : 1.0;
@@ -2949,14 +3011,23 @@ function clearGearSynthSlots() {
   renderGearTab();
 }
 
+function isAffixedGear(g) {
+  return Boolean(g && GEAR_SERIES[g.seriesId]);
+}
+
+function getPlainGearCountByTier(tier) {
+  return state.gearBag.filter(g => g.tier === tier && !isAffixedGear(g)).length;
+}
+
 function autoPickFiveGear() {
   sanitizeSelectedGearUids();
+  // Default-protect gear that already has a legendary affix (水花 / 铁血 / 曼巴)!
   const eligibleTiers = [];
   for (let t = 0; t < GEAR_QUALITIES.length - 1; t++) {
-    if (getGearBagCountByTier(t) >= 5) eligibleTiers.push(t);
+    if (getPlainGearCountByTier(t) >= 5) eligibleTiers.push(t);
   }
   if (!eligibleTiers.length) {
-    showToast('🛡️ 暂无凑齐 5 件同评价（C- ~ A+）的空闲护具可选中');
+    showToast('🛡️ 暂无凑齐 5 件无词条空闲护具（已自动保护带词条护具）');
     return;
   }
 
@@ -2975,7 +3046,7 @@ function autoPickFiveGear() {
   }
 
   const pickedSet = new Set(selectedGearUids);
-  const candidates = state.gearBag.filter(g => g.tier === targetTier && !pickedSet.has(g.uid));
+  const candidates = state.gearBag.filter(g => g.tier === targetTier && !isAffixedGear(g) && !pickedSet.has(g.uid));
   for (const g of candidates) {
     if (selectedGearUids.length >= 5) break;
     selectedGearUids.push(g.uid);
@@ -2983,7 +3054,7 @@ function autoPickFiveGear() {
 
   sound.playClick();
   renderGearTab();
-  showToast(`✅ 已选中 5 件 ${GEAR_QUALITIES[targetTier].id} 护具，请确认槽位后点击合成`);
+  showToast(`✅ 已选中 5 件无词条 ${GEAR_QUALITIES[targetTier].id} 护具（词条护具已保护）`);
 }
 
 function confirmSynthesizeGear() {
@@ -2992,10 +3063,15 @@ function confirmSynthesizeGear() {
     showToast('请先选满 5 件同评价护具');
     return;
   }
-  const first = state.gearBag.find(g => g.uid === selectedGearUids[0]);
+  const bagMap = new Map(state.gearBag.map(g => [g.uid, g]));
+  const pickedItems = selectedGearUids.map(uid => bagMap.get(uid)).filter(Boolean);
+  const affixedCnt = pickedItems.filter(isAffixedGear).length;
+  if (affixedCnt > 0) {
+    if (!confirm(`⚠️ 当前选中的材料中包含 ${affixedCnt} 件已拥有传奇词条（水花/铁血/曼巴）的护具，确认消耗它们进行升阶打造吗？`)) return;
+  }
+  const first = pickedItems[0];
   if (!first || first.tier >= GEAR_QUALITIES.length - 1) return;
 
-  const bagMap = new Map(state.gearBag.map(g => [g.uid, g]));
   const orbHtmls = selectedGearUids.map(uid => renderFramedGear(bagMap.get(uid)));
   const fromQ = GEAR_QUALITIES[first.tier];
 
@@ -3035,8 +3111,8 @@ function synthesizeAllGear() {
   let best = null;
 
   for (let t = 0; t < GEAR_QUALITIES.length - 1; t++) {
-    while (getGearBagCountByTier(t) >= 5) {
-      const five = state.gearBag.filter(g => g.tier === t).slice(0, 5);
+    while (getPlainGearCountByTier(t) >= 5) {
+      const five = state.gearBag.filter(g => g.tier === t && !isAffixedGear(g)).slice(0, 5);
       const orbHtmls = five.map(g => renderFramedGear(g));
       const removeSet = new Set(five.map(g => g.uid));
       state.gearBag = state.gearBag.filter(g => !removeSet.has(g.uid));
@@ -3049,7 +3125,7 @@ function synthesizeAllGear() {
       const card = { uid: nextUid(), seriesId, slotId, tier: nextTier };
       state.gearBag.push(card);
       state.stats.gearSynthesized = (state.stats.gearSynthesized || 0) + 1;
-  recordDailyStat('crafts', 1);
+      recordDailyStat('crafts', 1);
       count += 1;
 
       const gm = getGearDisplayMeta(card);
@@ -3060,7 +3136,7 @@ function synthesizeAllGear() {
   }
 
   if (count === 0) {
-    showToast('🔨 暂无凑齐 5 件同评价（C- ~ A+）的空闲护具可打造');
+    showToast('🔨 暂无凑齐 5 件无词条空闲护具可打造（已自动保护带词条护具）');
     return;
   }
   saveState();
@@ -3517,9 +3593,66 @@ function openLineupSystemModal() {
   document.getElementById('system-modal').classList.remove('hidden');
 }
 
+const PRESET_NAMES = ['💰 挂机', '🚀 推图', '👑 精英'];
+
+function renderPresetBar() {
+  const bar = document.getElementById('lineup-preset-bar');
+  if (!bar) return;
+  const presets = state.lineupPresets || [null, null, null];
+  const curIdx = state.activePresetIdx || 0;
+  bar.querySelectorAll('.preset-btn').forEach(btn => {
+    const i = Number(btn.dataset.preset);
+    const hasSaved = Boolean(presets[i]);
+    btn.classList.toggle('active', i === curIdx);
+    btn.classList.toggle('saved', hasSaved);
+    btn.textContent = hasSaved ? `${PRESET_NAMES[i]} ✓` : PRESET_NAMES[i];
+  });
+}
+
+function saveCurrentLineupPreset() {
+  if (!Array.isArray(state.lineupPresets) || state.lineupPresets.length !== 3) {
+    state.lineupPresets = [null, null, null];
+  }
+  const idx = Math.max(0, Math.min(2, state.activePresetIdx || 0));
+  state.lineupPresets[idx] = { ...state.lineup };
+  sound.playUpgrade();
+  saveState();
+  renderPresetBar();
+  showToast(`💾 已将当前首发保存至【${PRESET_NAMES[idx]}】预设！`);
+}
+
+function switchLineupPreset(idx) {
+  if (!Array.isArray(state.lineupPresets) || state.lineupPresets.length !== 3) {
+    state.lineupPresets = [null, null, null];
+  }
+  state.activePresetIdx = idx;
+  const saved = state.lineupPresets[idx];
+  if (!saved) {
+    state.lineupPresets[idx] = { ...state.lineup };
+    sound.playUpgrade();
+    saveState();
+    renderPresetBar();
+    showToast(`💾 首次使用：已将当前首发存入【${PRESET_NAMES[idx]}】预设！`);
+    return;
+  }
+  let changed = 0;
+  for (const pos of POSITIONS) {
+    const pid = saved[pos];
+    if (pid && state.roster[pid] && PLAYER_MAP[pid]?.pos === pos) {
+      if (state.lineup[pos] !== pid) changed += 1;
+      state.lineup[pos] = pid;
+    }
+  }
+  sound.playClick();
+  saveState();
+  renderAllPanels();
+  showToast(changed > 0 ? `📋 已切换至【${PRESET_NAMES[idx]}】阵容预设！` : `📋 当前已是【${PRESET_NAMES[idx]}】预设阵容`);
+}
+
 function renderStartingFiveStrip() {
   const strip = document.getElementById('starting-five-strip');
   const team = getTeamComputed();
+  renderPresetBar();
   const sysBar = document.getElementById('lineup-system-bar');
   if (sysBar) {
     const active = team.sysB?.activeSystems || [];
@@ -4663,12 +4796,31 @@ function bindEvents() {
 
   document.getElementById('btn-auto-lineup').addEventListener('click', () => {
     let lockedCnt = 0;
+    let inheritCnt = 0;
     POSITIONS.forEach(pos => {
       if (state.lockedPositions?.[pos]) { lockedCnt += 1; return; }
+      const curId = state.lineup[pos];
+      const curLv = state.roster[curId]?.level || 1;
+      // Evaluate every candidate at their post-inheritance level (max of their level and current starter's level)!
       const c = Object.keys(state.roster)
-        .filter(id => PLAYER_MAP[id].pos === pos)
-        .sort((a, b) => getPlayerStats(b, true).power - getPlayerStats(a, true).power);
-      if (c.length) state.lineup[pos] = c[0];
+        .filter(id => PLAYER_MAP[id]?.pos === pos)
+        .map(id => {
+          const ownLv = state.roster[id].level || 1;
+          const evalLv = Math.max(ownLv, curLv);
+          return { id, ownLv, evalLv, projPower: getPlayerStats(id, true, evalLv).power };
+        })
+        .sort((a, b) => b.projPower - a.projPower);
+      if (c.length) {
+        const best = c[0];
+        if (best.id !== curId) {
+          if (best.ownLv < curLv && state.roster[curId]) {
+            state.roster[best.id].level = curLv;
+            state.roster[curId].level = best.ownLv;
+            inheritCnt += 1;
+          }
+          state.lineup[pos] = best.id;
+        }
+      }
     });
     if (lockedCnt === POSITIONS.length) {
       sound.playClick();
@@ -4678,7 +4830,10 @@ function bindEvents() {
     sound.playUpgrade();
     saveState();
     renderAllPanels();
-    showToast(lockedCnt > 0 ? `⚡ 已一键上阵（保留 ${lockedCnt} 个锁定位置 🔒）` : '⚡ 已按各位置最高战力一键上阵！');
+    const parts = [];
+    if (inheritCnt > 0) parts.push(`无损继承 ${inheritCnt} 人等级`);
+    if (lockedCnt > 0) parts.push(`保留 ${lockedCnt} 个锁定位 🔒`);
+    showToast(parts.length ? `⚡ 已按继承后最高战力上阵（${parts.join(' · ')}）` : '⚡ 已按继承后各位置最高战力一键上阵！');
   });
 
   const upgAllBtn = document.getElementById('btn-upgrade-all');
@@ -4867,6 +5022,36 @@ function bindEvents() {
   if (closeSysBtn) closeSysBtn.addEventListener('click', () => { sound.playClick(); document.getElementById('system-modal').classList.add('hidden'); });
   const sysModalEl = document.getElementById('system-modal');
   if (sysModalEl) sysModalEl.addEventListener('click', e => { if (e.target.id === 'system-modal') sysModalEl.classList.add('hidden'); });
+
+  // v2.9.2 Lineup Presets & Elite Battle Report Events
+  document.querySelectorAll('#lineup-preset-bar .preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchLineupPreset(Number(btn.dataset.preset)));
+  });
+  const savePresetBtn = document.getElementById('btn-save-preset');
+  if (savePresetBtn) savePresetBtn.addEventListener('click', () => saveCurrentLineupPreset());
+
+  const closeErModal = () => {
+    sound.playClick();
+    document.getElementById('elite-report-modal').classList.add('hidden');
+  };
+  const erCloseBtn = document.getElementById('btn-close-er');
+  if (erCloseBtn) erCloseBtn.addEventListener('click', closeErModal);
+  const erFarmBtn = document.getElementById('btn-er-farm');
+  if (erFarmBtn) erFarmBtn.addEventListener('click', closeErModal);
+  const erModalEl = document.getElementById('elite-report-modal');
+  if (erModalEl) erModalEl.addEventListener('click', e => { if (e.target.id === 'elite-report-modal') closeErModal(); });
+  const erRetryBtn = document.getElementById('btn-er-retry');
+  if (erRetryBtn) erRetryBtn.addEventListener('click', () => {
+    document.getElementById('elite-report-modal').classList.add('hidden');
+    if (state.pendingEliteStage > 0) {
+      state.stage = state.pendingEliteStage;
+      sound.playSkill();
+      saveState();
+      resetStageRound();
+      renderAllPanels();
+      showToast(`⚔️ 再次挑战第 ${state.stage} 精英关！`);
+    }
+  });
 
   const mgOpenBtn = document.getElementById('btn-minigame');
   if (mgOpenBtn) mgOpenBtn.addEventListener('click', () => openMinigameModal());

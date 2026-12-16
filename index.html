@@ -72,6 +72,12 @@
       <div class="tab-content active" id="tab-lineup">
         <div class="starting-five-strip" id="starting-five-strip"></div>
         <div class="lineup-system-bar" id="lineup-system-bar" title="点击查看全部五大阵容体系条件与效果"></div>
+        <div class="preset-bar" id="lineup-preset-bar">
+          <button type="button" class="preset-btn active" data-preset="0">💰 挂机</button>
+          <button type="button" class="preset-btn" data-preset="1">🚀 推图</button>
+          <button type="button" class="preset-btn" data-preset="2">👑 精英</button>
+          <button type="button" class="preset-save-btn" id="btn-save-preset" title="将当前首发保存到选中的预设位">💾 存当前阵容</button>
+        </div>
 
         <div class="toolbar-row">
           <div class="toolbar-left">
@@ -152,7 +158,7 @@
           <div class="synth-workbench" id="gear-synth-bench">
             <div class="synth-slots-grid" id="gear-synth-slots"></div>
             <div class="synth-confirm-bar">
-              <div class="synth-confirm-hint" id="gear-synth-hint">5件同评价打造高1阶，有几率出 水花/铁血/曼巴 词条</div>
+              <div class="synth-confirm-hint" id="gear-synth-hint">5件同评价打造高1阶，有几率出词条（一键打造自动保护词条护具）</div>
               <button class="big-btn primary synth-go-btn" id="btn-confirm-synth-gear" disabled>🔨 打造 (0/5)</button>
             </div>
           </div>
@@ -553,6 +559,24 @@
         </div>
         <div class="sys-comp-box" id="sys-comp-box"></div>
         <div class="sys-cards-list" id="sys-cards-list"></div>
+      </div>
+    </div>
+
+    <!-- MODAL 14: Elite Boss Failure Battle Report & Tactical Advice -->
+    <div class="modal-backdrop hidden" id="elite-report-modal">
+      <div class="detail-sheet elite-report-sheet">
+        <div class="detail-head">
+          <span class="sec-title" id="er-title">📊 精英关战报</span>
+          <button class="mini-icon-btn" id="btn-close-er">✕</button>
+        </div>
+        <div class="er-score-banner" id="er-score-banner"></div>
+        <div class="er-stats-grid" id="er-stats-grid"></div>
+        <div class="er-mvp-box" id="er-mvp-box"></div>
+        <div class="er-advice-box" id="er-advice-box"></div>
+        <div class="er-actions">
+          <button class="big-btn secondary" id="btn-er-farm">🛡️ 回上一关发育</button>
+          <button class="big-btn primary" id="btn-er-retry">⚔️ 立即再战</button>
+        </div>
       </div>
     </div>
 
