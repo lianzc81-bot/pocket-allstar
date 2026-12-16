@@ -41,10 +41,10 @@ import { renderGearSVG } from './gearArt.js';
 import { sound } from './audio.js';
 
 const SAVE_KEY = 'legend_pack_league_v6_199_rare';
-const APP_VERSION = '3.0.2';
-const APP_BUILD = 2026121622;
+const APP_VERSION = '3.0.3';
+const APP_BUILD = 2026121623;
 const FALLBACK_CHANGELOG = [
-  '✨ 配装页「打造」按钮升级为「✨ 重铸词条」，点击直接就地重铸该护具词条，全身试衣间实时变色刷新套装效果！',
+  '🔍 护具背包上方改为「全部 + 10 个护具部位」快捷筛选栏（带各部位实时数量），找护具、打造词条更高效！',
 ];
 
 let pendingUpdateInfo = null;
@@ -137,6 +137,7 @@ let state = createInitialState();
 let currentPosFilter = 'ALL';
 let currentEraFilter = 'ALL';
 let currentCodexEra = 'ALL';
+let currentGearSlotFilter = 'ALL';
 let pendingOfflineCash = 0;
 let pendingOfflineGear = 0;
 let pendingOfflineTickets = 0;
@@ -4627,22 +4628,32 @@ function renderGearTab() {
       : `🔨 打造 (${pickedItems.length}/5)`;
   }
 
-  // 2. Series Set Preview Pills
-  const strip = document.getElementById('gear-series-strip');
-  if (strip) {
-    strip.innerHTML = '';
-    Object.values(GEAR_SERIES).forEach(s => {
-      const chip = document.createElement('div');
-      chip.className = 'series-chip';
-      chip.style.borderColor = s.color;
-      chip.style.color = s.color;
-      chip.textContent = `${s.icon} ${s.name}`;
-      chip.addEventListener('click', () => { sound.playClick(); showToast(`${s.icon} ${s.name}：${s.tiers.map(t => t.desc).join(' ｜ ')}`); });
-      strip.appendChild(chip);
+  // 2. 10-Slot Gear Bag Filter Bar
+  const slotFilterBar = document.getElementById('gear-slot-filters');
+  if (slotFilterBar) {
+    slotFilterBar.innerHTML = '';
+    const slotCounts = {};
+    state.gearBag.forEach(g => { slotCounts[g.slotId] = (slotCounts[g.slotId] || 0) + 1; });
+
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = `filter-chip ${currentGearSlotFilter === 'ALL' ? 'active' : ''}`;
+    allBtn.textContent = `全部(${state.gearBag.length})`;
+    allBtn.addEventListener('click', () => { sound.playClick(); currentGearSlotFilter = 'ALL'; renderGearTab(); });
+    slotFilterBar.appendChild(allBtn);
+
+    GEAR_SLOTS.forEach(sl => {
+      const cnt = slotCounts[sl.id] || 0;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `filter-chip ${currentGearSlotFilter === sl.id ? 'active' : ''}`;
+      btn.textContent = cnt > 0 ? `${sl.icon}${sl.short}(${cnt})` : `${sl.icon}${sl.short}`;
+      btn.addEventListener('click', () => { sound.playClick(); currentGearSlotFilter = sl.id; renderGearTab(); });
+      slotFilterBar.appendChild(btn);
     });
   }
 
-  // 3. Direct-Equip & Tap-to-Select Gear Bag (NO 2-to-1 merge, NO dismantle!)
+  // 3. Filtered Direct-Equip & Tap-to-Select Gear Bag
   const grid = document.getElementById('gear-cards-grid');
   grid.innerHTML = '';
   if (state.gearBag.length === 0) {
@@ -4650,9 +4661,19 @@ function renderGearTab() {
     return;
   }
 
+  const filteredBag = currentGearSlotFilter === 'ALL'
+    ? state.gearBag
+    : state.gearBag.filter(g => g.slotId === currentGearSlotFilter);
+
+  if (filteredBag.length === 0) {
+    const slObj = GEAR_SLOTS.find(x => x.id === currentGearSlotFilter);
+    grid.innerHTML = `<div class="gear-empty">🎒 暂无空闲【${slObj ? slObj.name : ''}】护具</div>`;
+    return;
+  }
+
   const pickedSet = new Set(selectedGearUids);
   const groups = new Map();
-  state.gearBag.forEach(g => {
+  filteredBag.forEach(g => {
     const k = `${g.seriesId}_${g.slotId}_${g.tier}`;
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(g);

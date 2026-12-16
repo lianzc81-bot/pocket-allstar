@@ -6,7 +6,7 @@
 
 [![Online Demo](https://img.shields.io/badge/立即开玩-Cloudflare_Pages-f97316?style=for-the-badge&logo=cloudflare&logoColor=white)](https://legend-pack-league.pages.dev)
 [![Android APK](https://img.shields.io/badge/Android_APK-下载安装包-22c55e?style=for-the-badge&logo=android&logoColor=white)](https://github.com/lianzc81-bot/pocket-allstar/releases/latest)
-[![Version](https://img.shields.io/badge/Version-v3.0.2-3b82f6?style=for-the-badge)](./version.json)
+[![Version](https://img.shields.io/badge/Version-v3.0.3-3b82f6?style=for-the-badge)](./version.json)
 [![Players](https://img.shields.io/badge/全明星图鉴-100_位球星-10b981?style=for-the-badge)](./球员名单.md)
 
 [🎮 在线试玩](https://legend-pack-league.pages.dev) · [📱 安卓 APK 下载](https://github.com/lianzc81-bot/pocket-allstar/releases/latest) · [📸 截图预览](#-游戏截图预览) · [📋 100人球员名单](./球员名单.md) · [✨ 核心玩法](#-核心玩法)
@@ -170,6 +170,9 @@ python -m http.server 8080
 ---
 
 ## 📝 近期更新日志
+
+### `v3.0.3`
+- **🔍 护具背包 10 部位筛选栏**：移除背包上方套装标签，改为「全部 + 10 大护具部位」快捷筛选（附带实时数量统计）
 
 ### `v3.0.2`
 - **✨ 配装页一键重铸词条**：将配装页的「打造」按钮改为「✨ 重铸词条」，点击直接原地重铸并实时刷新全身试衣间穿搭效果

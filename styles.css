@@ -3811,6 +3811,17 @@ body {
   max-width: 54px;
 }
 
+.gear-slot-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.gear-slot-filters .filter-chip {
+  padding: 3px 8px;
+  font-size: 10.5px;
+}
+
 /* 3-Point Contest Mini-Game */
 .minigame-sheet {
   max-width: 390px;
