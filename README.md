@@ -9,7 +9,7 @@
 [![Tech](https://img.shields.io/badge/Vanilla_JS-ES_Modules-facc15?style=for-the-badge&logo=javascript&logoColor=111)](./game.js)
 [![Players](https://img.shields.io/badge/全明星图鉴-100_位球星-10b981?style=for-the-badge)](./球员名单.md)
 
-[🎮 在线试玩](https://legend-pack-league.pages.dev) · [📋 100人球员名单](./球员名单.md) · [✨ 核心玩法](#-核心玩法) · [🚀 本地运行](#-本地运行与部署)
+[🎮 在线试玩](https://legend-pack-league.pages.dev) · [📋 100人球员名单](./球员名单.md) · [✨ 核心玩法](#-核心玩法) · [🚀 本地运行](#-本地运行)
 
 </div>
 
@@ -98,7 +98,7 @@ pocket-allstar/
 
 ---
 
-## 🚀 本地运行与部署
+## 🚀 本地运行
 
 本项目采用原生 ES Modules，**零第三方依赖、无需打包构建**，任意静态文件服务器即可直接运行：
 
@@ -113,11 +113,7 @@ npx serve .
 python -m http.server 8080
 ```
 
-浏览器打开对应本地地址即可游玩。如需部署到 **Cloudflare Pages**：
-
-```bash
-npx wrangler pages deploy . --project-name=legend-pack-league --branch=main
-```
+浏览器打开对应本地地址即可游玩。
 
 ---
 
