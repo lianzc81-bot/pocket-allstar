@@ -6,7 +6,7 @@
 
 [![Online Demo](https://img.shields.io/badge/立即开玩-Cloudflare_Pages-f97316?style=for-the-badge&logo=cloudflare&logoColor=white)](https://legend-pack-league.pages.dev)
 [![Android APK](https://img.shields.io/badge/Android_APK-下载安装包-22c55e?style=for-the-badge&logo=android&logoColor=white)](https://github.com/lianzc81-bot/pocket-allstar/releases/latest)
-[![Version](https://img.shields.io/badge/Version-v2.9.3-3b82f6?style=for-the-badge)](./version.json)
+[![Version](https://img.shields.io/badge/Version-v2.9.4-3b82f6?style=for-the-badge)](./version.json)
 [![Players](https://img.shields.io/badge/全明星图鉴-100_位球星-10b981?style=for-the-badge)](./球员名单.md)
 
 [🎮 在线试玩](https://legend-pack-league.pages.dev) · [📱 安卓 APK 下载](https://github.com/lianzc81-bot/pocket-allstar/releases/latest) · [📸 截图预览](#-游戏截图预览) · [📋 100人球员名单](./球员名单.md) · [✨ 核心玩法](#-核心玩法)
@@ -170,6 +170,11 @@ python -m http.server 8080
 ---
 
 ## 📝 近期更新日志
+
+### `v2.9.4`
+- **🏆 赛季与季后赛总冠军系统**：设置移至右上角 `⚙️`，底部新增「🏆 赛事」大页，完整覆盖常规赛 → 首轮 → 半决赛 → 分区决赛 → NBA 总决赛，夺冠颁 💍 总冠军戒指（每枚永久全队能力 +8%、钞票 +8%）
+- **🏛️ 永久球队荣誉室 & 隐藏草根挑战**：永久铭刻历届冠军旗帜、FMVP/MVP/三分王与夺冠五虎；开放全原创五虎挑战全明星联队，通关解锁永久草根传奇冠军光环
+- **🌟 原创球星草根觉醒体系**：老刀、老胡、老霍等 10 位原创球星开放 4 阶觉醒称号，最高永久能力 +150%（转生永久保留）
 
 ### `v2.9.3`
 - **🏀 动态半场球场全面升级**：5 名球星拥有身体/发型/球衣/运球与跑位动作，扣篮冲筐触发篮筐震动，传球弧线、流光抛物线、SSR 炫彩得分脉冲与精英关红衣防守阵全面实装

@@ -32,18 +32,21 @@ import {
   TACTIC_CARDS,
   OPPONENT_TEAMS,
   LINEUP_SYSTEMS,
+  SEASON_ROUNDS,
+  ORIGINAL_AWAKEN_STAGES,
+  ORIGINAL_AWAKEN_TITLES,
 } from './data.js';
 import { renderAvatarSVG } from './avatars.js';
 import { renderGearSVG } from './gearArt.js';
 import { sound } from './audio.js';
 
 const SAVE_KEY = 'legend_pack_league_v6_199_rare';
-const APP_VERSION = '2.9.3';
-const APP_BUILD = 2026121612;
+const APP_VERSION = '2.9.4';
+const APP_BUILD = 2026121613;
 const FALLBACK_CHANGELOG = [
-  '🏀 动态半场球场全面升级：5名球星拥有身体/发型/球衣/运球与跑位动作，扣篮冲向篮筐触发篮筐震动，传球连线、流光抛物线与精英关红衣防守阵全面实装！',
-  '🔥 12位核心球星真正拥有专属机制：库里连中三分翻倍、詹姆斯5秒全队统帅光环、科比精英关最后5秒×2、奥尼尔无视内线封锁、约基奇传球触发队友额外进攻、乔丹连击进入神之领域！',
-  '🌟 原创三巨头专属绝技实装：老刀（任意队友打铁45%飞身摘板补扣）、老胡（二中神射连击+2）、老霍（控球加速关键时刻蓄能+全队回体）！',
+  '🏆 赛季与季后赛总冠军系统上线：设置移至右上角 ⚙️，底部新增「🏆 赛事」大页！打通 常规赛 → 首轮 → 半决赛 → 分区决赛 → 总决赛，夺冠赢 💍总冠军戒指（每枚永久全队能力+8%、钞票+8%）与十连券！',
+  '🏛️ 永久球队荣誉室 & 隐藏挑战：永久记录历届总冠军旗帜、FMVP/MVP/三分王与夺冠五虎；新增隐藏终极挑战「草根五虎 VS 全明星联队」，通关解锁永久草根冠军光环！',
+  '🌟 原创球星草根觉醒体系：老刀、老胡、老霍等 10 位原创球星开放 4 阶觉醒，解锁「篮板收割机 → 传奇·老刀」等专属进阶称号，最高永久能力 +150%！',
 ];
 
 let pendingUpdateInfo = null;
@@ -110,6 +113,9 @@ function createInitialState() {
     tacticRerollUsed: false,
     signin: { streak: 0, lastDate: '' },
     threePtBest: 0,
+    season: { num: 1, roundIdx: 0, completed: false },
+    hallOfFame: { rings: 0, championships: [], grassrootsChampion: false },
+    awakenLevels: {},
     daily: {
       date: '',
       stats: { shotsMade: 0, stagesCleared: 0, pulls: 0, clutchUsed: 0, crafts: 0 },
@@ -222,6 +228,17 @@ function loadState() {
       tacticRerollUsed: Boolean(parsed.tacticRerollUsed),
       signin: { streak: Number(parsed.signin?.streak) || 0, lastDate: String(parsed.signin?.lastDate || '') },
       threePtBest: Math.max(0, Number(parsed.threePtBest) || 0),
+      season: {
+        num: Math.max(1, Number(parsed.season?.num) || 1),
+        roundIdx: Math.max(0, Math.min(4, Number(parsed.season?.roundIdx) || 0)),
+        completed: Boolean(parsed.season?.completed),
+      },
+      hallOfFame: {
+        rings: Math.max(0, Number(parsed.hallOfFame?.rings) || 0),
+        championships: Array.isArray(parsed.hallOfFame?.championships) ? parsed.hallOfFame.championships : [],
+        grassrootsChampion: Boolean(parsed.hallOfFame?.grassrootsChampion),
+      },
+      awakenLevels: { ...(parsed.awakenLevels || {}) },
       daily: {
         date: String(parsed.daily?.date || ''),
         stats: { ...base.daily.stats, ...(parsed.daily?.stats || {}) },
@@ -594,11 +611,15 @@ function getPlayerStats(playerId, includeGlobal = true, previewLevel = null) {
   const cb = includeGlobal ? getComboBonuses() : { powerPct: 0 };
   const codex = includeGlobal ? getCodexStats() : { powerPct: 0 };
 
-  // Uncapped base Power (scales infinitely with level + permanent Rebirth & Codex bonuses!)
+  // Uncapped base Power (scales infinitely with level + Rebirth, Codex, Rings & Grassroots Awakening!)
   const rebirthMult = includeGlobal ? 1 + (state.rebirthPowerBonus || 0) : 1;
+  const ringBonus = includeGlobal ? (state.hallOfFame?.rings || 0) * 0.08 : 0;
+  const awakenLv = p.era === 'original' ? Math.max(0, Math.min(4, Number(state.awakenLevels?.[playerId]) || 0)) : 0;
+  const awakenBonus = awakenLv > 0 ? (ORIGINAL_AWAKEN_STAGES[awakenLv - 1]?.powerBonus || 0) : 0;
+  const grassrootsChampBonus = (includeGlobal && p.era === 'original' && state.hallOfFame?.grassrootsChampion) ? 0.50 : 0;
   const effLv = previewLevel != null ? Math.max(1, previewLevel) : owned.level;
   const rawBase = p.base * gObj.baseMult + (effLv - 1) * perLv;
-  const basePower = Math.round(rawBase * (1 + cb.powerPct + codex.powerPct) * rebirthMult);
+  const basePower = Math.round(rawBase * (1 + cb.powerPct + codex.powerPct + ringBonus) * (1 + awakenBonus + grassrootsChampBonus) * rebirthMult);
 
   const gearUnlocked = basePower >= GEAR_UNLOCK_POWER;
   const gb = gearUnlocked
@@ -1641,7 +1662,8 @@ function fireNextPlayerShot(forcedIdx = null, isAssistBonus = false) {
 
       const rebirthCashMult = 1 + (state.rebirthCashBonus || 0);
       const codexCashPct = getCodexStats().cashPct || 0;
-      const baseCash = cfg.baseShotCash * (1 + combo.cash + codexCashPct + (tb.cashMult || 0) + (sysB.cashMult || 0)) * rebirthCashMult;
+      const ringCashPct = (state.hallOfFame?.rings || 0) * 0.08 + (state.hallOfFame?.grassrootsChampion ? 0.25 : 0);
+      const baseCash = cfg.baseShotCash * (1 + combo.cash + codexCashPct + ringCashPct + (tb.cashMult || 0) + (sysB.cashMult || 0)) * rebirthCashMult;
 
       if (cfg.isBoss) {
         shootout.eliteStats.shots += 1;
@@ -3602,24 +3624,31 @@ function renderGearModal() {
   }
 }
 
-// ================= FRIEND CLASH =================
-function startBossShowdown(friendChallenge) {
+// ================= FRIEND CLASH / SEASON PLAYOFFS / SECRET CHALLENGE =================
+function startBossShowdown(opts) {
   const team = getTeamComputed();
   const effectivePower = Math.round(team.power * (team.hasDynastyZone ? 1.22 : 1));
   activeBossSession = {
-    name: friendChallenge.name || '好友战队',
-    bossPower: friendChallenge.power,
-    rewardCash: Math.max(500, Math.round(friendChallenge.power * 2.5)),
+    kind: opts.kind || 'friend',
+    tagText: opts.tagText || '⚔️ 好友约战',
+    name: opts.name || '好友战队',
+    bossPower: opts.power,
+    rewardCash: opts.rewardCash != null ? opts.rewardCash : Math.max(500, Math.round(opts.power * 2.5)),
+    rewardTickets: opts.rewardTickets || 0,
+    rewardGear: opts.rewardGear || 0,
+    onWin: opts.onWin || null,
     team, effectivePower, round: 0, maxRounds: 6, homeScore: 0, awayScore: 0,
     clutchAvailable: true, clutchArmed: false, timer: null,
   };
 
+  const tagEl = document.querySelector('#boss-modal .boss-tag');
+  if (tagEl) tagEl.textContent = activeBossSession.tagText;
   document.getElementById('boss-modal-title').textContent = `⚔️ VS ${activeBossSession.name}`;
   document.getElementById('boss-away-label').textContent = activeBossSession.name.slice(0, 6);
   document.getElementById('boss-home-score').textContent = '0';
   document.getElementById('boss-away-score').textContent = '0';
   document.getElementById('boss-round-txt').textContent = '1 / 6';
-  document.getElementById('boss-power-txt').textContent = `${effectivePower} vs ${activeBossSession.bossPower}`;
+  document.getElementById('boss-power-txt').textContent = `${formatPower(effectivePower)} vs ${formatPower(activeBossSession.bossPower)}`;
   document.getElementById('boss-clash-log').innerHTML = '';
 
   const btn = document.getElementById('btn-boss-clutch');
@@ -3627,7 +3656,7 @@ function startBossShowdown(friendChallenge) {
   document.getElementById('btn-boss-close').classList.add('hidden');
   document.getElementById('boss-modal').classList.remove('hidden');
   sound.playSkill();
-  activeBossSession.timer = setInterval(stepBossRound, 700);
+  activeBossSession.timer = setInterval(stepBossRound, 680);
 }
 
 function stepBossRound() {
@@ -3636,18 +3665,18 @@ function stepBossRound() {
   s.round += 1;
   document.getElementById('boss-round-txt').textContent = `${s.round} / ${s.maxRounds}`;
   const actor = s.team.members[Math.floor(Math.random() * 5)];
-  const ratio = s.effectivePower / s.bossPower;
+  const ratio = s.effectivePower / Math.max(1, s.bossPower);
   const logBox = document.getElementById('boss-clash-log');
   const addLine = (txt, cls) => { const d = document.createElement('div'); d.className = `bcl-line ${cls}`; d.textContent = txt; logBox.prepend(d); };
 
   let hp = 0;
   const trioMult = getComboBonuses().trioActive ? 2 : 1;
   if (s.clutchArmed) { s.clutchArmed = false; hp = 5 * trioMult; sound.playDunk(); addLine(`🔥 ${actor.player.name} 绝杀爆发 +${hp}${trioMult > 1 ? ' (铁三角×2)' : ''}`, 'skill'); }
-  else if (Math.random() < Math.min(0.95, Math.max(0.28, 0.54 * ratio))) { hp = (Math.random() < 0.45 ? 3 : 2) * trioMult; sound.playSwish(hp >= 3); addLine(`🏀 ${actor.player.name} +${hp}${trioMult > 1 ? ' (铁三角×2)' : ''}`, trioMult > 1 ? 'skill' : 'good'); }
+  else if (Math.random() < Math.min(0.95, Math.max(0.28, 0.56 * ratio))) { hp = (Math.random() < 0.45 ? 3 : 2) * trioMult; sound.playSwish(hp >= 3); addLine(`🏀 ${actor.player.name} +${hp}${trioMult > 1 ? ' (铁三角×2)' : ''}`, trioMult > 1 ? 'skill' : 'good'); }
   else { sound.playBlock(); addLine(`💨 我方打铁`, ''); }
 
-  const ap = Math.random() < Math.min(0.88, Math.max(0.22, 0.58 / ratio)) ? (Math.random() < 0.35 ? 3 : 2) : 0;
-  if (ap) addLine(`⚠️ 好友 +${ap}`, 'bad');
+  const ap = Math.random() < Math.min(0.88, Math.max(0.20, 0.56 / ratio)) ? (Math.random() < 0.35 ? 3 : 2) : 0;
+  if (ap) addLine(`⚠️ ${s.name.slice(0, 4)} +${ap}`, 'bad');
   s.homeScore += hp; s.awayScore += ap;
   document.getElementById('boss-home-score').textContent = s.homeScore;
   document.getElementById('boss-away-score').textContent = s.awayScore;
@@ -3658,12 +3687,305 @@ function stepBossRound() {
     document.getElementById('btn-boss-clutch').classList.add('hidden');
     document.getElementById('btn-boss-close').classList.remove('hidden');
     if (s.homeScore > s.awayScore) {
-      sound.playWin(); state.cash += s.rewardCash;
-      addLine(`🏆 胜利！+${formatMoney(s.rewardCash)}`, 'skill');
+      sound.playWin();
+      if (s.rewardCash) state.cash += s.rewardCash;
+      if (s.rewardTickets) state.freeTickets = (state.freeTickets || 0) + s.rewardTickets;
+      for (let i = 0; i < (s.rewardGear || 0); i++) dropRareGearCard(state.stage + 10, true, true);
+      const extra = `${s.rewardTickets ? ` · 🎟️×${s.rewardTickets}` : ''}${s.rewardGear ? ` · 🛡️×${s.rewardGear}` : ''}`;
+      addLine(`🏆 胜利！+${formatMoney(s.rewardCash)}${extra}`, 'skill');
+      if (typeof s.onWin === 'function') s.onWin(addLine);
     } else {
-      addLine(`💔 惜败，升级后再战！`, 'bad');
+      addLine(`💔 惜败，升级阵容后再战！`, 'bad');
     }
     saveState(); renderAllPanels();
+  }
+}
+
+// ================= v2.9.4 SEASON PLAYOFFS, HALL OF FAME & GRASSROOTS AWAKENING =================
+function getOriginalAwakenLevel(playerId) {
+  return Math.max(0, Math.min(4, Number(state.awakenLevels?.[playerId]) || 0));
+}
+
+function getOriginalAwakenTitle(player) {
+  if (!player || player.era !== 'original') return player?.title || '';
+  const lv = getOriginalAwakenLevel(player.id);
+  const titles = ORIGINAL_AWAKEN_TITLES[player.id];
+  return (titles && titles[lv]) ? titles[lv] : player.title;
+}
+
+function getSeasonMatchConfig(seasonNum, roundIdx) {
+  const rnd = SEASON_ROUNDS[Math.max(0, Math.min(SEASON_ROUNDS.length - 1, roundIdx))];
+  const oppIdx = (seasonNum * 5 + roundIdx * 3) % OPPONENT_TEAMS.length;
+  const opp = OPPONENT_TEAMS[oppIdx] || OPPONENT_TEAMS[0];
+  const seasonBase = 1600 * Math.pow(2.15, seasonNum - 1);
+  const oppPower = Math.round(seasonBase * rnd.powerMult);
+  const rewardCash = Math.round(rnd.rewardCash * Math.pow(1.65, seasonNum - 1));
+  return { seasonNum, rnd, opp, oppPower, rewardCash };
+}
+
+function startSeasonMatch() {
+  if (!state.season) state.season = { num: 1, roundIdx: 0, completed: false };
+  if (state.season.completed) {
+    startNextSeason();
+    return;
+  }
+  const mc = getSeasonMatchConfig(state.season.num, state.season.roundIdx);
+  startBossShowdown({
+    kind: 'season',
+    tagText: `🏆 第 ${mc.seasonNum} 赛季 · ${mc.rnd.icon} ${mc.rnd.name}`,
+    name: `${mc.opp.icon}${mc.opp.name}`,
+    power: mc.oppPower,
+    rewardCash: mc.rewardCash,
+    rewardTickets: mc.rnd.tickets,
+    rewardGear: mc.rnd.gear,
+    onWin: addLine => {
+      if (mc.rnd.isFinals) {
+        // NBA CHAMPIONSHIP WON!
+        if (!state.hallOfFame) state.hallOfFame = { rings: 0, championships: [], grassrootsChampion: false };
+        state.hallOfFame.rings += 1;
+        state.season.completed = true;
+
+        const team = getTeamComputed();
+        const sorted = [...team.members].sort((a, b) => b.eff.power - a.eff.power);
+        const fmvp = sorted[0]?.player?.name || '无';
+        const mvp = sorted[1]?.player?.name || fmvp;
+        const threeKing = (sorted.find(m => m.player.style === 'three') || sorted[0])?.player?.name || fmvp;
+        state.hallOfFame.championships.unshift({
+          season: mc.seasonNum,
+          opponent: `${mc.opp.icon}${mc.opp.name}`,
+          fmvp,
+          mvp,
+          threeKing,
+          rosterNames: team.members.map(m => m.player.name),
+          power: team.power,
+        });
+        if (state.hallOfFame.championships.length > 20) state.hallOfFame.championships.length = 20;
+        sound.playSSExplosion();
+        addLine(`💍 夺得第 ${mc.seasonNum} 赛季总冠军！FMVP：${fmvp}（永久能力+8%·钞票+8%）`, 'skill');
+        showToast(`🏆 恭喜夺得第 ${mc.seasonNum} 赛季总冠军！💍 戒指 +1！`);
+      } else {
+        state.season.roundIdx += 1;
+        addLine(`✅ 晋级下一轮：${SEASON_ROUNDS[state.season.roundIdx].name}！`, 'good');
+      }
+    },
+  });
+}
+
+function startNextSeason() {
+  if (!state.season) state.season = { num: 1, roundIdx: 0, completed: false };
+  state.season.num += 1;
+  state.season.roundIdx = 0;
+  state.season.completed = false;
+  sound.playUpgrade();
+  saveState();
+  renderAllPanels();
+  showToast(`🏆 第 ${state.season.num} 赛季开幕！向下一枚总冠军戒指进发！`);
+}
+
+function startGrassrootsChallenge() {
+  const team = getTeamComputed();
+  const origCount = team.members.filter(m => m.player.era === 'original').length;
+  if (origCount < 5) {
+    showToast(`🌟 隐藏挑战需要首发 5 人全部为「原创」球星（当前 ${origCount}/5）`);
+    return;
+  }
+  const allStarPower = Math.max(4500, Math.round(team.power * 1.15));
+  startBossShowdown({
+    kind: 'grassroots',
+    tagText: '🌟 隐藏终极挑战 · 草根逆袭',
+    name: '⭐NBA全明星联队',
+    power: allStarPower,
+    rewardCash: 50000,
+    rewardTickets: 10,
+    rewardGear: 1,
+    onWin: addLine => {
+      if (!state.hallOfFame) state.hallOfFame = { rings: 0, championships: [], grassrootsChampion: false };
+      const firstClear = !state.hallOfFame.grassrootsChampion;
+      state.hallOfFame.grassrootsChampion = true;
+      sound.playSSExplosion();
+      addLine(firstClear ? '👑 解锁【草根传奇冠军】永久称号：原创球星能力+50% · 钞票+25%！' : '👑 再次击败全明星联队！草根不朽！', 'skill');
+      showToast('👑 草根逆袭成功！全队原创球星永久能力 +50% · 钞票 +25%！');
+    },
+  });
+}
+
+function awakenOriginalPlayer(playerId) {
+  const p = PLAYER_MAP[playerId];
+  const owned = state.roster[playerId];
+  if (!p || p.era !== 'original' || !owned) return;
+  const curLv = getOriginalAwakenLevel(playerId);
+  if (curLv >= ORIGINAL_AWAKEN_STAGES.length) return;
+  const nextStage = ORIGINAL_AWAKEN_STAGES[curLv];
+  if (owned.level < nextStage.reqLv) {
+    showToast(`🔒 需先将 ${p.name} 升至 Lv.${nextStage.reqLv}（当前 Lv.${owned.level}）`);
+    return;
+  }
+  if (state.cash < nextStage.cost) {
+    showToast(`💵 钞票不足（需要 ${formatMoney(nextStage.cost)}）`);
+    return;
+  }
+  state.cash -= nextStage.cost;
+  if (!state.awakenLevels) state.awakenLevels = {};
+  state.awakenLevels[playerId] = curLv + 1;
+  recordDailyStat('crafts', 1);
+  sound.playSSExplosion();
+  saveState();
+  renderAllPanels();
+  const newTitle = getOriginalAwakenTitle(p);
+  showToast(`🌟 ${p.name} 完成${nextStage.label}！获得称号【${newTitle}】，永久能力 +${Math.round(nextStage.powerBonus * 100)}%！`);
+}
+
+function renderSeasonTab() {
+  if (!state.season) state.season = { num: 1, roundIdx: 0, completed: false };
+  if (!state.hallOfFame) state.hallOfFame = { rings: 0, championships: [], grassrootsChampion: false };
+  const team = getTeamComputed();
+  const rings = state.hallOfFame.rings || 0;
+
+  // 1. Playoffs Sub-tab
+  const poBody = document.getElementById('season-playoffs-body');
+  if (poBody) {
+    const mc = getSeasonMatchConfig(state.season.num, state.season.roundIdx);
+    const done = state.season.completed;
+    const stepsHtml = SEASON_ROUNDS.map(r => {
+      const isDone = done || r.idx < state.season.roundIdx;
+      const isCur = !done && r.idx === state.season.roundIdx;
+      return `<div class="bracket-step ${isDone ? 'done' : isCur ? 'current' : ''}">
+        <span style="font-size:15px">${isDone ? '✅' : r.icon}</span>
+        <span>${r.name.replace('NBA ', '').replace('排位战', '')}</span>
+      </div>`;
+    }).join('');
+
+    poBody.innerHTML = `
+      <div class="season-hero-card">
+        <div class="season-hero-top">
+          <div class="season-title">🏆 第 ${state.season.num} 赛季 · 季后赛征程</div>
+          <div class="season-ring-pill">💍 ×${rings}（全队+${rings * 8}%）</div>
+        </div>
+        <div class="bracket-steps">${stepsHtml}</div>
+      </div>
+      <div class="season-match-card">
+        ${done ? `
+          <div style="text-align:center;padding:8px 0">
+            <div style="font-size:28px">🏆💍🎉</div>
+            <div style="font-size:15px;font-weight:900;color:#fde047;margin:4px 0">第 ${state.season.num} 赛季总冠军已收入囊中！</div>
+            <div style="font-size:11px;color:#94a3b8;margin-bottom:10px">冠军旗帜与 FMVP 已永久铭刻在球队荣誉室</div>
+            <button type="button" class="big-btn primary" id="btn-season-next" style="width:100%">🚀 开启第 ${state.season.num + 1} 赛季</button>
+          </div>
+        ` : `
+          <div style="font-size:12px;font-weight:900;color:#fde047;text-align:center">${mc.rnd.icon} 当前轮次：${mc.rnd.name}</div>
+          <div class="smc-vs-row">
+            <div class="smc-team">
+              <div class="smc-team-name">🏀 我方五虎</div>
+              <div class="smc-team-pwr">⚡ ${formatPower(team.power)}</div>
+            </div>
+            <div style="font-weight:900;color:#fb7185;font-size:14px">VS</div>
+            <div class="smc-team">
+              <div class="smc-team-name">${mc.opp.icon} ${mc.opp.name}</div>
+              <div class="smc-team-pwr" style="color:#fbbf24">⚡ ${formatPower(mc.oppPower)}</div>
+            </div>
+          </div>
+          <div class="smc-reward-row">
+            胜场奖励：💵 ${formatMoney(mc.rewardCash)} · 🎟️ 抽卡券×${mc.rnd.tickets}${mc.rnd.gear ? ' · 🛡️ 护具×1' : ''}${mc.rnd.isFinals ? ' · 💍 总冠军戒指×1' : ''}
+          </div>
+          <button type="button" class="big-btn primary" id="btn-season-play" style="width:100%">⚔️ 出战 ${mc.rnd.name}</button>
+        `}
+      </div>
+    `;
+    const playBtn = document.getElementById('btn-season-play');
+    if (playBtn) playBtn.addEventListener('click', () => startSeasonMatch());
+    const nextBtn = document.getElementById('btn-season-next');
+    if (nextBtn) nextBtn.addEventListener('click', () => startNextSeason());
+  }
+
+  // 2. Hall of Fame Sub-tab
+  const hallBody = document.getElementById('season-hall-body');
+  if (hallBody) {
+    const champs = state.hallOfFame.championships || [];
+    const origOnCourt = team.members.filter(m => m.player.era === 'original').length;
+    const grCleared = Boolean(state.hallOfFame.grassrootsChampion);
+    hallBody.innerHTML = `
+      <div class="hall-summary-card">
+        <div class="hall-rings-big">💍 球队总冠军戒指 ×${rings}</div>
+        <div class="hall-buff-line">永久王朝光环：⚡ 全队能力 +${rings * 8}% ｜ 💵 钞票收益 +${rings * 8}%</div>
+      </div>
+      <div class="secret-challenge-card ${grCleared ? 'cleared' : ''}">
+        <div class="sc-ch-title">${grCleared ? '👑 隐藏成就已达成：草根传奇冠军！' : '🌟 隐藏终极挑战：草根五虎 VS 全明星联队'}</div>
+        <div class="sc-ch-desc">
+          ${grCleared
+            ? '永久称号已生效：全部原创球星能力 +50% · 全队钞票收益 +25%！（仍可随时重战刷奖）'
+            : `条件：首发 5 人全部上阵「原创」球星（当前 ${origOnCourt}/5），击败全明星联队解锁永久草根传奇光环（原创能力 +50% · 钞票 +25%）！`}
+        </div>
+        <button type="button" class="big-btn ${origOnCourt >= 5 ? 'primary' : 'secondary'}" id="btn-grassroots-challenge" style="width:100%;padding:9px">
+          ${origOnCourt >= 5 ? '🔥 发起草根逆袭挑战！' : `🔒 需全原创首发（当前 ${origOnCourt}/5）`}
+        </button>
+      </div>
+      <div class="champ-banner-list">
+        ${champs.length === 0
+          ? `<div class="tactic-empty">暂未夺得总冠军 · 在「🏆 季后赛」赢下 NBA 总决赛即可点亮第一面冠军旗帜！</div>`
+          : champs.map(c => `
+            <div class="champ-banner-card">
+              <div class="cbc-head">
+                <span>🏆 第 ${c.season} 赛季总冠军</span>
+                <span>击败 ${c.opponent}</span>
+              </div>
+              <div class="cbc-awards">
+                <span class="cbc-award-chip">🏆 FMVP: ${c.fmvp}</span>
+                <span class="cbc-award-chip">⭐ MVP: ${c.mvp}</span>
+                <span class="cbc-award-chip">💦 三分王: ${c.threeKing}</span>
+              </div>
+              <div class="cbc-roster-line">夺冠五虎：${(c.rosterNames || []).join(' · ')}（总战力 ⚡${formatPower(c.power || 0)}）</div>
+            </div>
+          `).join('')}
+      </div>
+    `;
+    const grBtn = document.getElementById('btn-grassroots-challenge');
+    if (grBtn) grBtn.addEventListener('click', () => startGrassrootsChallenge());
+  }
+
+  // 3. Grassroots Original Awakening Sub-tab
+  const awkBody = document.getElementById('season-awaken-body');
+  if (awkBody) {
+    const originals = PLAYERS.filter(p => p.era === 'original');
+    awkBody.innerHTML = `
+      <div class="awaken-intro">
+        🌟 <b>草根球星逆袭觉醒</b>：10 位原创球星可进行 4 阶觉醒，解锁专属传奇称号并获得最高 <b>+150% 永久独立能力加成</b>（转生永久保留！）
+      </div>
+      <div class="awaken-list">
+        ${originals.map(p => {
+          const owned = state.roster[p.id];
+          const lv = getOriginalAwakenLevel(p.id);
+          const curTitle = getOriginalAwakenTitle(p);
+          const curBonus = lv > 0 ? Math.round(ORIGINAL_AWAKEN_STAGES[lv - 1].powerBonus * 100) : 0;
+          const next = ORIGINAL_AWAKEN_STAGES[lv];
+          const maxed = !next;
+          const nextTitle = next && ORIGINAL_AWAKEN_TITLES[p.id]?.[lv + 1] ? ORIGINAL_AWAKEN_TITLES[p.id][lv + 1] : '';
+          const canDo = Boolean(owned && next && owned.level >= next.reqLv && state.cash >= next.cost);
+          return `
+            <div class="awaken-card ${maxed ? 'maxed' : ''}">
+              ${renderFramedPlayer(p, { gradeId: owned ? getEffectiveGradeId(p.id) : p.grade })}
+              <div class="awaken-info">
+                <div class="awaken-name-row">
+                  <span>${p.name}</span>
+                  <span class="awaken-title-pill">${curTitle}</span>
+                </div>
+                <div class="awaken-bonus">觉醒 ${lv}/4 · 永久能力 +${curBonus}%</div>
+                <div class="awaken-sub">
+                  ${!owned ? '尚未招募（抽卡获得）' : maxed ? '👑 已达最终传奇觉醒！' : `下一阶【${nextTitle}】：需 Lv.${next.reqLv}（现Lv.${owned.level}）`}
+                </div>
+              </div>
+              ${owned && !maxed ? `
+                <button type="button" class="card-btn ${canDo ? 'lvlup' : 'shard-info'}" data-awaken="${p.id}" ${canDo ? '' : 'disabled'}>
+                  ✨ ${formatMoney(next.cost)}
+                </button>
+              ` : maxed ? `<span style="font-size:18px">👑</span>` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+    awkBody.querySelectorAll('[data-awaken]').forEach(btn => {
+      btn.addEventListener('click', () => awakenOriginalPlayer(btn.dataset.awaken));
+    });
   }
 }
 
@@ -5099,6 +5421,7 @@ function renderAllPanels() {
   renderPackShop();
   renderFusionTab();
   renderCodexTab();
+  renderSeasonTab();
   renderSettingsTab();
   syncFrameAnimations();
 }
@@ -5106,6 +5429,8 @@ function renderAllPanels() {
 function switchTab(tabId) {
   document.querySelectorAll('.bnav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
   document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === `tab-${tabId}`));
+  const topSetBtn = document.getElementById('btn-open-settings');
+  if (topSetBtn) topSetBtn.classList.toggle('active', tabId === 'settings');
   syncFrameAnimations();
 }
 
@@ -5120,6 +5445,18 @@ function showToast(msg) {
 // ================= EVENTS =================
 function bindEvents() {
   document.querySelectorAll('.bnav-btn').forEach(btn => btn.addEventListener('click', () => { sound.playClick(); switchTab(btn.dataset.tab); }));
+
+  const topSettingsBtn = document.getElementById('btn-open-settings');
+  if (topSettingsBtn) topSettingsBtn.addEventListener('click', () => { sound.playClick(); switchTab('settings'); });
+
+  // Season sub-tabs
+  document.querySelectorAll('#season-subtabs .subtab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sound.playClick();
+      document.querySelectorAll('#season-subtabs .subtab-btn').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('#tab-season .subtab-pane').forEach(p => p.classList.toggle('active', p.id === `ssub-${btn.dataset.ssub}`));
+    });
+  });
 
   // Fusion sub-tabs
   document.querySelectorAll('#fusion-subtabs .subtab-btn').forEach(btn => {

@@ -746,3 +746,33 @@ export const LINEUP_SYSTEMS = [
     effect: { eliteScore: 0.30, teamPowerPct: 0.12 },
   },
 ];
+
+// ================= v2.9.4 SEASON PLAYOFFS & CHAMPIONSHIP =================
+export const SEASON_ROUNDS = [
+  { idx: 0, id: 'regular',    name: '常规赛排位战', icon: '🏀', powerMult: 0.72, rewardCash: 3500,  tickets: 2, gear: 0 },
+  { idx: 1, id: 'first_rnd',  name: '季后赛首轮',   icon: '⚔️', powerMult: 0.92, rewardCash: 6500,  tickets: 3, gear: 0 },
+  { idx: 2, id: 'semis',      name: '分区半决赛',   icon: '🔥', powerMult: 1.15, rewardCash: 11000, tickets: 4, gear: 1 },
+  { idx: 3, id: 'conf_final', name: '分区决赛',     icon: '⚡', powerMult: 1.42, rewardCash: 18000, tickets: 5, gear: 1 },
+  { idx: 4, id: 'finals',     name: 'NBA 总决赛',   icon: '🏆', powerMult: 1.75, rewardCash: 35000, tickets: 10, gear: 1, isFinals: true },
+];
+
+// ================= v2.9.4 GRASSROOTS ORIGINAL PLAYER AWAKENING =================
+export const ORIGINAL_AWAKEN_STAGES = [
+  { stage: 1, label: '一阶觉醒', reqLv: 5,  cost: 3500,   powerBonus: 0.25 },
+  { stage: 2, label: '二阶觉醒', reqLv: 12, cost: 18000,  powerBonus: 0.55 },
+  { stage: 3, label: '三阶觉醒', reqLv: 20, cost: 85000,  powerBonus: 0.95 },
+  { stage: 4, label: '传奇觉醒', reqLv: 30, cost: 350000, powerBonus: 1.50 },
+];
+
+export const ORIGINAL_AWAKEN_TITLES = {
+  pf_lzc:    ['野球场老刀', '篮板收割机', '禁区统治者', '中国篮板王', '传奇·老刀'],
+  sf_hhw:    ['二中林黛玉', '校队神射手', '省赛三分王', '绝杀书生',   '传奇·老胡'],
+  sg_hxy:    ['曾经控球过狗', '脚踝终结者', '半场指挥官', '街球节奏大师', '传奇·老霍'],
+  pg_rookie: ['公园小胖', '社区发牌手', '街头魔术师', '公园球王',   '传奇·小胖'],
+  pg_street: ['甜水巷阿伟', '变向幽灵', '城市街球王', '脚踝收割机', '传奇·阿伟'],
+  sg_rookie: ['地脚老王', '底角冷箭手', '野球神投手', '无解干拔王', '传奇·老王'],
+  sg_dunker: ['弹簧扣将', '滑翔风车手', '篮筐轰炸机', '民间扣篮王', '传奇·弹簧'],
+  sf_rookie: ['铁柱', '底角硬汉', '铜墙铁壁', '铁血大锁',         '传奇·铁柱'],
+  pf_rookie: ['工地大壮', '重型卡位王', '禁区推土机', '力量巨兽',   '传奇·大壮'],
+  c_rookie:  ['勾手阿强', '天勾学徒', '禁区摩天楼', '野球场姚明', '传奇·阿强'],
+};
