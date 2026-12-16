@@ -1,13 +1,14 @@
-// Collectible Streetwear / Comic NBA Gear Card SVG Artwork Renderer
+// v3.0.0 Collectible Streetwear / Comic NBA 10-Slot Gear SVG Artwork Renderer
 import { GEAR_QUALITIES } from './data.js';
 
 let gUid = 0;
 
-const SERIES_PALETTES = {
+export const SERIES_PALETTES = {
   plain:   { primary: '#334155', secondary: '#cbd5e1', glow: '#64748b', accent: '#f1f5f9', emblem: '⚙️' },
   mamba:   { primary: '#18181b', secondary: '#fbbf24', glow: '#f59e0b', accent: '#fef08a', emblem: '🐍' },
   splash:  { primary: '#0c4a6e', secondary: '#38bdf8', glow: '#0ea5e9', accent: '#e0f2fe', emblem: '💦' },
   dynasty: { primary: '#7f1d1d', secondary: '#f472b6', glow: '#e11d48', accent: '#fecdd3', emblem: '🛡️' },
+  air:     { primary: '#7c2d12', secondary: '#fb923c', glow: '#f97316', accent: '#ffedd5', emblem: '⚡' },
 };
 
 export function renderGearSVG(seriesId, slotId, tier = 0) {
@@ -17,7 +18,6 @@ export function renderGearSVG(seriesId, slotId, tier = 0) {
   const q = GEAR_QUALITIES[tier] || GEAR_QUALITIES[0];
   const frameTier = q.frame || 'c';
 
-  // Dynamic rarity backdrop (C-/C/C+ -> steel, B-/B/B+ -> blue, A-/A/A+ -> purple, S -> finals gold)
   let bgLayer = '';
   if (frameTier === 's') {
     bgLayer = `
@@ -31,8 +31,6 @@ export function renderGearSVG(seriesId, slotId, tier = 0) {
       <polygon points="70,70 140,0 102,0" fill="#fffbeb" opacity="0.24"/>
       <polygon points="70,70 140,140 102,140" fill="#fffbeb" opacity="0.16"/>
       <polygon points="70,70 0,140 38,140" fill="#fffbeb" opacity="0.16"/>
-      <path d="M22 25 L25 32 L32 35 L25 38 L22 45 L19 38 L12 35 L19 32 Z" fill="#fffbeb" opacity="0.9"/>
-      <path d="M116 24 L118 29 L123 31 L118 33 L116 38 L114 33 L109 31 L114 29 Z" fill="#fef08a" opacity="0.9"/>
     `;
   } else if (frameTier === 'a') {
     bgLayer = `
@@ -42,8 +40,6 @@ export function renderGearSVG(seriesId, slotId, tier = 0) {
         <stop offset="100%" stop-color="#170b2b"/>
       </radialGradient>
       <rect width="140" height="140" fill="url(#bg_${uid})"/>
-      <polygon points="70,70 0,20 0,55" fill="#f3e8ff" opacity="0.15"/>
-      <polygon points="70,70 140,20 140,55" fill="#f3e8ff" opacity="0.15"/>
     `;
   } else if (frameTier === 'b') {
     bgLayer = `
@@ -53,7 +49,6 @@ export function renderGearSVG(seriesId, slotId, tier = 0) {
         <stop offset="100%" stop-color="#081c30"/>
       </radialGradient>
       <rect width="140" height="140" fill="url(#bg_${uid})"/>
-      <path d="M0 112 L140 30 L140 55 L0 137 Z" fill="#e0f2fe" opacity="0.12"/>
     `;
   } else {
     bgLayer = `
@@ -66,69 +61,111 @@ export function renderGearSVG(seriesId, slotId, tier = 0) {
     `;
   }
 
-  // Series energy pattern behind item
-  let energyRing = `
-    <circle cx="70" cy="70" r="46" fill="none" stroke="${pal.secondary}" stroke-width="2.5" stroke-dasharray="10 6" opacity="0.55"/>
-    <circle cx="70" cy="70" r="36" fill="${pal.primary}" opacity="0.35"/>
+  const energyRing = `
+    <circle cx="70" cy="70" r="46" fill="none" stroke="${pal.secondary}" stroke-width="2.4" stroke-dasharray="10 6" opacity="0.55"/>
+    <circle cx="70" cy="70" r="36" fill="${pal.primary}" opacity="0.32"/>
   `;
 
   let itemArt = '';
   if (slotId === 'shoes') {
-    // High-top Signature Basketball Sneaker
     itemArt = `
       <g transform="translate(0, 6) rotate(-10 70 70)">
-        <!-- Drop shadow -->
         <ellipse cx="70" cy="108" rx="46" ry="8" fill="rgba(0,0,0,0.45)"/>
-        <!-- Midsole / Air Cushion -->
         <path d="M22 92 C24 103 114 104 120 92 L118 82 L24 84 Z" fill="#f8fafc" stroke="#080b14" stroke-width="3.2" stroke-linejoin="round"/>
         <rect x="34" y="88" width="22" height="7" rx="3.5" fill="${pal.secondary}" stroke="#080b14" stroke-width="1.8"/>
-        <rect x="86" y="88" width="18" height="6" rx="3" fill="${pal.glow}" stroke="#080b14" stroke-width="1.6"/>
-        <!-- Upper Sneaker Body -->
         <path d="M26 84 L32 42 C38 38 56 38 64 46 L78 60 C92 63 112 69 118 83 Z" fill="url(#main_${uid})" stroke="#080b14" stroke-width="3.4" stroke-linejoin="round"/>
-        <!-- Collar Accent -->
         <path d="M31 44 C41 37 56 39 64 47 L59 55 C51 50 40 49 30 53 Z" fill="${pal.secondary}" stroke="#080b14" stroke-width="2.5"/>
-        <!-- Side Speed Wings / Signature Graphic -->
         <path d="M38 76 L72 64 L96 74 L68 78 Z" fill="${pal.secondary}" stroke="#080b14" stroke-width="2.2" stroke-linejoin="round"/>
-        <path d="M44 74 L70 67 L84 73" fill="none" stroke="${pal.accent}" stroke-width="2" stroke-linecap="round"/>
-        <!-- Laces -->
         <path d="M62 50 L70 46 M67 56 L75 52 M73 62 L81 58" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
-        <!-- Toe cap highlight -->
-        <path d="M98 73 Q109 75 113 80" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.6"/>
       </g>
     `;
   } else if (slotId === 'sleeve') {
-    // Pro Compression Shooter Arm Sleeve + Power Band
     itemArt = `
       <g transform="rotate(14 70 70)">
         <ellipse cx="70" cy="112" rx="34" ry="7" fill="rgba(0,0,0,0.4)"/>
-        <!-- Sleeve Tube -->
         <path d="M46 24 C56 20 84 20 94 24 L86 112 C76 116 64 116 54 112 Z" fill="url(#main_${uid})" stroke="#080b14" stroke-width="3.4" stroke-linejoin="round"/>
-        <!-- Top & Bottom Grip Bands -->
         <path d="M47 26 C57 22 83 22 93 26 L92 35 C82 31 58 31 48 35 Z" fill="${pal.secondary}" stroke="#080b14" stroke-width="2.4"/>
         <path d="M55 103 C65 107 75 107 85 103 L86 112 C76 116 64 116 54 112 Z" fill="${pal.secondary}" stroke="#080b14" stroke-width="2.4"/>
-        <!-- Hex Elbow Armor Pad -->
         <polygon points="70,46 86,56 84,78 70,88 56,78 54,56" fill="#0f172a" stroke="${pal.secondary}" stroke-width="3"/>
-        <polygon points="70,53 79,59 78,74 70,80 62,74 61,59" fill="${pal.glow}" opacity="0.85"/>
-        <!-- Comic Lightning / Highlight -->
         <path d="M72 56 L66 67 L73 67 L68 78" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M53 42 L57 96" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" opacity="0.28"/>
+      </g>
+    `;
+  } else if (slotId === 'headband') {
+    itemArt = `
+      <g>
+        <ellipse cx="70" cy="108" rx="44" ry="7" fill="rgba(0,0,0,0.4)"/>
+        <path d="M22 60 C34 42 106 42 118 60 L114 88 C98 76 42 76 26 88 Z" fill="url(#main_${uid})" stroke="#080b14" stroke-width="3.4" stroke-linejoin="round"/>
+        <path d="M24 68 C42 54 98 54 116 68" fill="none" stroke="${pal.secondary}" stroke-width="5"/>
+        <circle cx="70" cy="63" r="11" fill="#0f172a" stroke="${pal.secondary}" stroke-width="2.8"/>
+        <polygon points="70,56 73,62 79,63 74,67 76,73 70,70 64,73 66,67 61,63 67,62" fill="${pal.accent}"/>
+      </g>
+    `;
+  } else if (slotId === 'goggles') {
+    itemArt = `
+      <g>
+        <ellipse cx="70" cy="108" rx="44" ry="7" fill="rgba(0,0,0,0.4)"/>
+        <path d="M18 64 C24 52 116 52 122 64 L118 82 C110 88 90 88 78 78 L70 72 L62 78 C50 88 30 88 22 82 Z" fill="url(#main_${uid})" stroke="#080b14" stroke-width="3.4" stroke-linejoin="round"/>
+        <rect x="26" y="59" width="36" height="20" rx="8" fill="${pal.secondary}" stroke="#080b14" stroke-width="2.5"/>
+        <rect x="78" y="59" width="36" height="20" rx="8" fill="${pal.secondary}" stroke="#080b14" stroke-width="2.5"/>
+        <path d="M32 64 L44 64 M84 64 L96 64" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+      </g>
+    `;
+  } else if (slotId === 'shirt') {
+    itemArt = `
+      <g>
+        <ellipse cx="70" cy="116" rx="40" ry="7" fill="rgba(0,0,0,0.4)"/>
+        <path d="M44 26 L20 44 L32 62 L44 54 L44 110 L96 110 L96 54 L108 62 L120 44 L96 26 L82 32 C76 37 64 37 58 32 Z" fill="url(#main_${uid})" stroke="#080b14" stroke-width="3.4" stroke-linejoin="round"/>
+        <path d="M56 30 C64 40 76 40 84 30" fill="none" stroke="${pal.secondary}" stroke-width="3.5"/>
+        <path d="M48 56 L70 72 L92 56 M48 76 L70 92 L92 76" fill="none" stroke="${pal.secondary}" stroke-width="3" opacity="0.85"/>
+      </g>
+    `;
+  } else if (slotId === 'elbow') {
+    itemArt = `
+      <g transform="rotate(-18 70 70)">
+        <ellipse cx="70" cy="112" rx="34" ry="7" fill="rgba(0,0,0,0.4)"/>
+        <path d="M40 38 C56 30 84 30 100 38 L94 102 C80 110 60 110 46 102 Z" fill="url(#main_${uid})" stroke="#080b14" stroke-width="3.4"/>
+        <ellipse cx="70" cy="70" rx="22" ry="18" fill="#0f172a" stroke="${pal.secondary}" stroke-width="3.2"/>
+        <ellipse cx="70" cy="70" rx="12" ry="10" fill="${pal.glow}" stroke="${pal.accent}" stroke-width="2"/>
+      </g>
+    `;
+  } else if (slotId === 'wrist') {
+    itemArt = `
+      <g>
+        <ellipse cx="70" cy="110" rx="38" ry="7" fill="rgba(0,0,0,0.4)"/>
+        <rect x="34" y="42" width="72" height="56" rx="18" fill="url(#main_${uid})" stroke="#080b14" stroke-width="3.4"/>
+        <rect x="36" y="54" width="68" height="10" fill="${pal.secondary}"/>
+        <rect x="36" y="76" width="68" height="10" fill="${pal.secondary}"/>
+        <circle cx="70" cy="70" r="10" fill="#0f172a" stroke="${pal.accent}" stroke-width="2.4"/>
+      </g>
+    `;
+  } else if (slotId === 'waist') {
+    itemArt = `
+      <g>
+        <ellipse cx="70" cy="110" rx="46" ry="7" fill="rgba(0,0,0,0.4)"/>
+        <path d="M20 52 C44 44 96 44 120 52 L116 92 C94 98 46 98 24 92 Z" fill="url(#main_${uid})" stroke="#080b14" stroke-width="3.4" stroke-linejoin="round"/>
+        <rect x="52" y="50" width="36" height="40" rx="6" fill="#0f172a" stroke="${pal.secondary}" stroke-width="3"/>
+        <polygon points="70,58 80,70 70,82 60,70" fill="${pal.glow}" stroke="${pal.accent}" stroke-width="2"/>
+      </g>
+    `;
+  } else if (slotId === 'tights') {
+    itemArt = `
+      <g>
+        <ellipse cx="70" cy="118" rx="38" ry="6" fill="rgba(0,0,0,0.4)"/>
+        <path d="M36 24 L104 24 L100 114 L78 114 L70 64 L62 114 L40 114 Z" fill="url(#main_${uid})" stroke="#080b14" stroke-width="3.4" stroke-linejoin="round"/>
+        <rect x="36" y="24" width="68" height="11" fill="${pal.secondary}" stroke="#080b14" stroke-width="2.2"/>
+        <path d="M46 48 L48 104 M94 48 L92 104" stroke="${pal.secondary}" stroke-width="3.2" stroke-linecap="round"/>
       </g>
     `;
   } else {
-    // Armored Pro Knee Pad / Headband Shield
+    // Knee Pad ('pad')
     itemArt = `
       <g>
         <ellipse cx="70" cy="114" rx="38" ry="7" fill="rgba(0,0,0,0.42)"/>
-        <!-- Compression Wrap Base -->
         <path d="M38 30 C52 24 88 24 102 30 L96 108 C82 114 58 114 44 108 Z" fill="url(#main_${uid})" stroke="#080b14" stroke-width="3.4" stroke-linejoin="round"/>
-        <!-- Straps -->
         <rect x="38" y="34" width="64" height="10" rx="4" fill="${pal.secondary}" stroke="#080b14" stroke-width="2.4"/>
         <rect x="43" y="94" width="54" height="10" rx="4" fill="${pal.secondary}" stroke="#080b14" stroke-width="2.4"/>
-        <!-- Central Sculpted Shield Pad -->
         <path d="M46 50 C58 44 82 44 94 50 L90 84 C78 93 62 93 50 84 Z" fill="#111827" stroke="${pal.secondary}" stroke-width="3.2" stroke-linejoin="round"/>
-        <!-- Inner Hex Armor Plates -->
         <path d="M54 56 L70 50 L86 56 L83 78 L70 85 L57 78 Z" fill="${pal.glow}" stroke="#080b14" stroke-width="2"/>
-        <path d="M60 61 L70 57 L80 61" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.75"/>
         <circle cx="70" cy="70" r="6" fill="${pal.accent}" stroke="#080b14" stroke-width="2"/>
       </g>
     `;
@@ -146,7 +183,6 @@ export function renderGearSVG(seriesId, slotId, tier = 0) {
       ${bgLayer}
       ${energyRing}
       ${itemArt}
-      <!-- Corner Quality Glow Frame -->
       <rect width="140" height="140" fill="none" stroke="${q.color}" stroke-width="4" opacity="0.55"/>
     </svg>
   `;

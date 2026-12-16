@@ -491,3 +491,158 @@ export function renderAvatarSVG(player, silhouette = false, gradeTier = null) {
     </svg>
   `;
 }
+
+// ================= v3.0.0 FULL-BODY VISUAL WEARABLE GEAR PAPER-DOLL =================
+const FB_GEAR_PAL = {
+  plain:   { c1: '#475569', c2: '#e2e8f0', glow: '#94a3b8' },
+  mamba:   { c1: '#18181b', c2: '#fbbf24', glow: '#f59e0b' },
+  splash:  { c1: '#0c4a6e', c2: '#38bdf8', glow: '#0ea5e9' },
+  dynasty: { c1: '#7f1d1d', c2: '#f472b6', glow: '#e11d48' },
+  air:     { c1: '#7c2d12', c2: '#fb923c', glow: '#f97316' },
+};
+
+export function renderFullBodyGearSVG(player, gearObj = {}, zoneSeries = null) {
+  const av = player.avatar || {};
+  const skin = av.skin || '#d89b6b';
+  const jersey = av.jersey || '#2563eb';
+  const accent = av.accent || '#facc15';
+  const hairCol = av.hairColor || '#18181b';
+  const palOf = slot => {
+    const g = gearObj?.[slot];
+    return g ? (FB_GEAR_PAL[g.seriesId] || FB_GEAR_PAL.plain) : null;
+  };
+
+  const pHeadband = palOf('headband');
+  const pGoggles  = palOf('goggles');
+  const pShirt    = palOf('shirt');
+  const pSleeve   = palOf('sleeve');
+  const pElbow    = palOf('elbow');
+  const pWrist    = palOf('wrist');
+  const pWaist    = palOf('waist');
+  const pTights   = palOf('tights');
+  const pPad      = palOf('pad');
+  const pShoes    = palOf('shoes');
+
+  const auraCol = zoneSeries?.color || '#38bdf8';
+  const auraLayer = zoneSeries
+    ? `<ellipse cx="90" cy="122" rx="68" ry="96" fill="${auraCol}" opacity="0.14"/>
+       <ellipse cx="90" cy="212" rx="56" ry="12" fill="none" stroke="${auraCol}" stroke-width="3" stroke-dasharray="10 5" opacity="0.85"/>`
+    : `<ellipse cx="90" cy="212" rx="46" ry="9" fill="rgba(0,0,0,0.45)"/>`;
+
+  // Hair cap
+  let hairSvg = '';
+  if (av.hair && av.hair !== 'bald') {
+    if (av.hair === 'afro') {
+      hairSvg = `<circle cx="90" cy="30" r="26" fill="${hairCol}" stroke="#090c18" stroke-width="2.6"/>`;
+    } else {
+      hairSvg = `<path d="M68 38 C68 18 112 18 112 38 C104 31 76 31 68 38 Z" fill="${hairCol}" stroke="#090c18" stroke-width="2.4"/>`;
+    }
+  }
+
+  return `
+    <svg viewBox="0 0 180 232" class="fullbody-svg" xmlns="http://www.w3.org/2000/svg">
+      <!-- Backdrop glow -->
+      ${auraLayer}
+
+      <!-- Legs (Skin) -->
+      <rect x="65" y="142" width="17" height="58" rx="7" fill="${skin}" stroke="#090c18" stroke-width="2.6"/>
+      <rect x="98" y="142" width="17" height="58" rx="7" fill="${skin}" stroke="#090c18" stroke-width="2.6"/>
+
+      <!-- 8. Compression Tights (护腿) -->
+      ${pTights ? `
+        <rect x="65" y="144" width="17" height="48" rx="5" fill="${pTights.c1}" stroke="#090c18" stroke-width="2.2"/>
+        <rect x="98" y="144" width="17" height="48" rx="5" fill="${pTights.c1}" stroke="#090c18" stroke-width="2.2"/>
+        <line x1="68" y1="150" x2="68" y2="188" stroke="${pTights.c2}" stroke-width="2.5"/>
+        <line x1="112" y1="150" x2="112" y2="188" stroke="${pTights.c2}" stroke-width="2.5"/>
+      ` : ''}
+
+      <!-- 9. Armored Knee Pads (护膝) -->
+      ${pPad ? `
+        <rect x="62" y="164" width="23" height="19" rx="6" fill="${pPad.c1}" stroke="${pPad.c2}" stroke-width="2.5"/>
+        <rect x="95" y="164" width="23" height="19" rx="6" fill="${pPad.c1}" stroke="${pPad.c2}" stroke-width="2.5"/>
+        <circle cx="73.5" cy="173.5" r="3.5" fill="${pPad.c2}"/>
+        <circle cx="106.5" cy="173.5" r="3.5" fill="${pPad.c2}"/>
+      ` : ''}
+
+      <!-- 10. Signature Sneakers (战靴) -->
+      ${pShoes ? `
+        <path d="M56 208 C56 196 66 193 83 195 L84 212 L56 212 Z" fill="${pShoes.c1}" stroke="#090c18" stroke-width="2.6" stroke-linejoin="round"/>
+        <rect x="56" y="208" width="28" height="5" rx="2" fill="${pShoes.c2}" stroke="#090c18" stroke-width="1.5"/>
+        <path d="M96 195 C113 193 124 196 124 208 L124 212 L96 212 Z" fill="${pShoes.c1}" stroke="#090c18" stroke-width="2.6" stroke-linejoin="round"/>
+        <rect x="96" y="208" width="28" height="5" rx="2" fill="${pShoes.c2}" stroke="#090c18" stroke-width="1.5"/>
+      ` : `
+        <path d="M59 208 C59 199 67 196 83 197 L84 211 L59 211 Z" fill="#334155" stroke="#090c18" stroke-width="2.4"/>
+        <path d="M96 197 C112 196 121 199 121 208 L121 211 L96 211 Z" fill="#334155" stroke="#090c18" stroke-width="2.4"/>
+      `}
+
+      <!-- Basketball Shorts -->
+      <path d="M60 120 L120 120 L124 156 L95 156 L90 142 L85 156 L56 156 Z" fill="${jersey}" stroke="#090c18" stroke-width="2.8" stroke-linejoin="round"/>
+      <line x1="62" y1="126" x2="60" y2="154" stroke="${accent}" stroke-width="3"/>
+      <line x1="118" y1="126" x2="120" y2="154" stroke="${accent}" stroke-width="3"/>
+
+      <!-- 7. Power Waist Belt (护腰带) -->
+      ${pWaist ? `
+        <rect x="58" y="114" width="64" height="12" rx="4" fill="${pWaist.c1}" stroke="${pWaist.c2}" stroke-width="2.4"/>
+        <rect x="82" y="113" width="16" height="14" rx="3" fill="${pWaist.c2}" stroke="#090c18" stroke-width="1.8"/>
+      ` : ''}
+
+      <!-- Arms (Skin) -->
+      <path d="M58 72 L40 124" stroke="${skin}" stroke-width="14" stroke-linecap="round"/>
+      <path d="M58 72 L40 124" stroke="#090c18" stroke-width="17" stroke-linecap="round" opacity="0.2"/>
+      <path d="M122 72 L140 124" stroke="${skin}" stroke-width="14" stroke-linecap="round"/>
+
+      <!-- 3. Compression Undershirt Sleeves & Collar (压缩内衬) -->
+      ${pShirt ? `
+        <path d="M60 72 L46 92" stroke="${pShirt.c1}" stroke-width="15" stroke-linecap="round"/>
+        <path d="M120 72 L134 92" stroke="${pShirt.c1}" stroke-width="15" stroke-linecap="round"/>
+        <path d="M74 62 Q90 73 106 62" fill="none" stroke="${pShirt.c2}" stroke-width="5" stroke-linecap="round"/>
+      ` : ''}
+
+      <!-- 4. Compression Shooter Arm Sleeve on Right Arm (护臂) -->
+      ${pSleeve ? `
+        <path d="M124 79 L138 119" stroke="${pSleeve.c1}" stroke-width="15" stroke-linecap="round"/>
+        <path d="M126 85 L136 113" stroke="${pSleeve.c2}" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round"/>
+      ` : ''}
+
+      <!-- 5. Armored Elbow Guard on Left Arm (护肘) -->
+      ${pElbow ? `
+        <circle cx="49" cy="98" r="10" fill="${pElbow.c1}" stroke="${pElbow.c2}" stroke-width="2.6"/>
+        <circle cx="49" cy="98" r="4" fill="${pElbow.c2}"/>
+      ` : ''}
+
+      <!-- 6. Athletic Wristbands on Both Wrists (护腕) -->
+      ${pWrist ? `
+        <rect x="33" y="115" width="15" height="9" rx="3" transform="rotate(18 40 120)" fill="${pWrist.c1}" stroke="${pWrist.c2}" stroke-width="2.2"/>
+        <rect x="132" y="115" width="15" height="9" rx="3" transform="rotate(-18 140 120)" fill="${pWrist.c1}" stroke="${pWrist.c2}" stroke-width="2.2"/>
+      ` : ''}
+
+      <!-- Jersey Torso -->
+      <path d="M62 64 L118 64 L120 120 L60 120 Z" fill="${jersey}" stroke="#090c18" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M76 64 Q90 76 104 64" fill="none" stroke="${accent}" stroke-width="3.5"/>
+      <text x="90" y="102" text-anchor="middle" fill="${accent}" stroke="#090c18" stroke-width="1.2" font-family="Impact, sans-serif" font-size="24" font-weight="900">#${player.num}</text>
+
+      <!-- Neck & Head -->
+      <rect x="82" y="54" width="16" height="12" fill="${skin}" stroke="#090c18" stroke-width="2"/>
+      ${hairSvg}
+      <circle cx="90" cy="40" r="21" fill="${skin}" stroke="#090c18" stroke-width="2.8"/>
+
+      <!-- Eyes & Smile -->
+      <circle cx="83" cy="41" r="2.6" fill="#090c18"/>
+      <circle cx="97" cy="41" r="2.6" fill="#090c18"/>
+      <path d="M84 50 Q90 54 96 50" fill="none" stroke="#090c18" stroke-width="2.2" stroke-linecap="round"/>
+
+      <!-- 1. Sports Headband (发带) -->
+      ${pHeadband ? `
+        <rect x="69" y="25" width="42" height="8" rx="3" fill="${pHeadband.c1}" stroke="${pHeadband.c2}" stroke-width="2.2"/>
+        <circle cx="90" cy="29" r="3" fill="${pHeadband.c2}"/>
+      ` : ''}
+
+      <!-- 2. Sports Goggles (护目镜) -->
+      ${pGoggles ? `
+        <rect x="70" y="34" width="40" height="12" rx="5" fill="${pGoggles.c1}" stroke="${pGoggles.c2}" stroke-width="2.2"/>
+        <rect x="74" y="36" width="13" height="8" rx="3" fill="${pGoggles.c2}" opacity="0.85"/>
+        <rect x="93" y="36" width="13" height="8" rx="3" fill="${pGoggles.c2}" opacity="0.85"/>
+      ` : ''}
+    </svg>
+  `;
+}

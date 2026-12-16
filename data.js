@@ -177,31 +177,41 @@ export const PLAYERS = [...ORIGINAL_PLAYERS, ...ACTIVE_PLAYERS, ...LEGEND_PLAYER
 
 export const PLAYER_MAP = Object.fromEntries(PLAYERS.map(p => [p.id, p]));
 
-// ================= STRATEGIC RARE DROP-ONLY GEAR CARDS (5% DROP RATE) =================
+// ================= v3.0.0 FULL 10-SLOT VISUAL WEARABLE GEAR SYSTEM =================
 export const GEAR_UNLOCK_POWER = 100;
-export const BASE_GEAR_DROP_RATE = 0.05;
+export const BASE_GEAR_DROP_RATE = 0.08;
 
 export const GEAR_SLOTS = [
-  { id: 'shoes', name: '战靴', short: '战靴', icon: '👟' },
-  { id: 'sleeve', name: '护臂', short: '护臂', icon: '🩹' },
-  { id: 'pad', name: '护膝', short: '护膝', icon: '🥽' },
+  { id: 'headband', name: '发带',     short: '发带', icon: '🎗️', side: 'left'  },
+  { id: 'goggles',  name: '护目镜',   short: '护目镜', icon: '🥽', side: 'left'  },
+  { id: 'shirt',    name: '压缩内衬', short: '内衬', icon: '👕', side: 'left'  },
+  { id: 'sleeve',   name: '护臂',     short: '护臂', icon: '🩹', side: 'left'  },
+  { id: 'elbow',    name: '护肘',     short: '护肘', icon: '💪', side: 'left'  },
+  { id: 'wrist',    name: '护腕',     short: '护腕', icon: '⌚', side: 'right' },
+  { id: 'waist',    name: '护腰带',   short: '护腰', icon: '🥋', side: 'right' },
+  { id: 'tights',   name: '紧身护腿', short: '护腿', icon: '🩳', side: 'right' },
+  { id: 'pad',      name: '护膝',     short: '护膝', icon: '🛡️', side: 'right' },
+  { id: 'shoes',    name: '战靴',     short: '战靴', icon: '👟', side: 'right' },
 ];
 
-// Base un-affixed gear (dropped from stages; must be forged to roll 水花 / 铁血 / 曼巴 affixes!)
 export const PLAIN_GEAR_ITEMS = {
-  shoes:  { name: '基础战靴', basePower: 38 },
-  sleeve: { name: '基础护臂', basePower: 40 },
-  pad:    { name: '基础护膝', basePower: 37 },
+  headband: { name: '基础发带', basePower: 34 },
+  goggles:  { name: '基础护目镜', basePower: 35 },
+  shirt:    { name: '基础内衬', basePower: 39 },
+  sleeve:   { name: '基础护臂', basePower: 40 },
+  elbow:    { name: '基础护肘', basePower: 36 },
+  wrist:    { name: '基础护腕', basePower: 34 },
+  waist:    { name: '基础护腰', basePower: 38 },
+  tights:   { name: '基础护腿', basePower: 37 },
+  pad:      { name: '基础护膝', basePower: 37 },
+  shoes:    { name: '基础战靴', basePower: 42 },
 };
 
-export const GEAR_AFFIX_IDS = ['mamba', 'splash', 'dynasty'];
-// Cash cost per direct affix forge by gear tier (C- to S)
+export const GEAR_AFFIX_IDS = ['mamba', 'splash', 'dynasty', 'air'];
 export const GEAR_FORGE_COSTS = [200, 350, 600, 1100, 2000, 3800, 7500, 15000, 32000, 70000];
-// Direct forge hit rate (40%) & 5-to-1 synthesis affix hit rate by resulting tier (C- to S)
-export const GEAR_DIRECT_FORGE_RATE = 0.40;
-export const GEAR_SYNTH_AFFIX_RATES = [0.20, 0.25, 0.30, 0.36, 0.42, 0.48, 0.56, 0.64, 0.72, 0.80];
+export const GEAR_DIRECT_FORGE_RATE = 0.42;
+export const GEAR_SYNTH_AFFIX_RATES = [0.22, 0.27, 0.32, 0.38, 0.44, 0.50, 0.58, 0.66, 0.74, 0.82];
 
-// 10 Gear Grades matching Players (C- to S) with progressively scarcer drop weights!
 export const GEAR_QUALITIES = [
   { id: 'C-', tier: 0, frame: 'c', name: 'C-级', color: '#94a3b8', bg: '#283347', mult: 0.75, weight: 22.0, sound: 'common' },
   { id: 'C',  tier: 1, frame: 'c', name: 'C级',  color: '#cbd5e1', bg: '#334155', mult: 1.00, weight: 19.0, sound: 'common' },
@@ -215,81 +225,118 @@ export const GEAR_QUALITIES = [
   { id: 'S',  tier: 9, frame: 's', name: 'S级',  color: '#fbbf24', bg: '#78350f', mult: 13.0, weight: 1.4,  sound: 'legendary' },
 ];
 
+function buildSetItems(prefix, baseRules) {
+  const mkItem = (slot, basePower, rule) => ({ name: `${prefix}${slot}`, basePower, ...rule });
+  return {
+    headband: mkItem('发带',   35, baseRules.r1),
+    goggles:  mkItem('护目镜', 36, baseRules.r2),
+    shirt:    mkItem('内衬',   40, baseRules.r3),
+    sleeve:   mkItem('护臂',   42, baseRules.r2),
+    elbow:    mkItem('护肘',   37, baseRules.r1),
+    wrist:    mkItem('护腕',   35, baseRules.r2),
+    waist:    mkItem('护腰',   39, baseRules.r3),
+    tights:   mkItem('护腿',   38, baseRules.r1),
+    pad:      mkItem('护膝',   38, baseRules.r3),
+    shoes:    mkItem('战靴',   44, baseRules.r1),
+  };
+}
+
 export const GEAR_SERIES = {
   mamba: {
-    id: 'mamba', name: '曼巴套', icon: '🐍', color: '#fbbf24', zoneName: '曼巴套',
+    id: 'mamba', name: '曼巴套', icon: '🐍', color: '#fbbf24', accent: '#18181b', zoneName: '曼巴套',
     archetype: '精英关处决流',
-    items: {
-      shoes: {
-        name: '曼巴战靴', basePower: 38,
-        ruleTag: '打铁补扣保连', ruleType: 'putback_save', ruleVals: [0.32, 0.38, 0.44, 0.50, 0.57, 0.64, 0.72, 0.80, 0.88, 0.96],
+    items: buildSetItems('曼巴', {
+      r1: {
+        ruleTag: '打铁补扣保连', ruleType: 'putback_save', ruleVals: [0.28, 0.34, 0.40, 0.46, 0.52, 0.58, 0.66, 0.74, 0.82, 0.92],
         ruleDesc: v => `打铁时有 ${Math.round(v * 100)}% 概率触发暴力补扣，直接保住连击不断！`,
       },
-      sleeve: {
-        name: '曼巴护臂', basePower: 42,
-        ruleTag: '绝杀追击', ruleType: 'clutch_followup', ruleVals: [0.22, 0.28, 0.34, 0.40, 0.48, 0.56, 0.65, 0.74, 0.84, 0.94],
+      r2: {
+        ruleTag: '绝杀追击', ruleType: 'clutch_followup', ruleVals: [0.20, 0.25, 0.30, 0.36, 0.43, 0.50, 0.58, 0.66, 0.75, 0.86],
         ruleDesc: v => `命中后有 ${Math.round(v * 100)}% 概率免费追加 1 记必中绝杀！`,
       },
-      pad: {
-        name: '曼巴护膝', basePower: 36,
+      r3: {
         ruleTag: '精英关杀手', ruleType: 'elite_dmg', ruleVals: [0.16, 0.22, 0.28, 0.34, 0.42, 0.50, 0.60, 0.70, 0.82, 0.95],
         ruleDesc: v => `20秒限时精英关中，该球星得分额外提升 +${Math.round(v * 100)}%！`,
       },
-    },
-    set2Desc: '2件套：自身能力值 +22%，护具触发率 +12%',
-    set2: { powerPct: 0.22, ruleBoost: 0.12 },
-    set3Desc: '3件套【曼巴套】：能力值 +45%，每连进2球倍率 +0.3x，精英关得分再 +40%',
-    set3: { powerPct: 0.45, zoneMamba: true, eliteBonus: 0.40 },
+    }),
+    tiers: [
+      { need: 2,  desc: '2件套：自身能力 +22%，护具触发率 +12%', eff: { powerPct: 0.22, ruleBoost: 0.12 } },
+      { need: 4,  desc: '4件套：自身能力 +45%，每连进 2 球倍率 +0.3x，精英关得分 +40%', eff: { powerPct: 0.45, zoneMamba: true, eliteBonus: 0.40 } },
+      { need: 6,  desc: '6件套：全队能力 +22%，全队绝技触发率 +12%，精英关得分再 +35%', eff: { teamPowerPct: 0.22, teamSkill: 0.12, eliteBonus: 0.35 } },
+      { need: 10, desc: '10件满套【👑曼巴终极神装】：自身能力 +100%，精英关得分翻倍！', eff: { powerPct: 1.00, eliteBonus: 0.85, zoneMamba: true } },
+    ],
   },
   splash: {
-    id: 'splash', name: '水花套', icon: '💦', color: '#38bdf8', zoneName: '水花套',
-    archetype: '挂机印钞流',
-    items: {
-      shoes: {
-        name: '水花战靴', basePower: 36,
+    id: 'splash', name: '水花套', icon: '💦', color: '#38bdf8', accent: '#0c4a6e', zoneName: '水花套',
+    archetype: '挂机三分印钞流',
+    items: buildSetItems('水花', {
+      r1: {
         ruleTag: '全员扔三分', ruleType: 'force_three', ruleVals: [0.22, 0.28, 0.35, 0.44, 0.54, 0.65, 0.78, 0.92, 1.08, 1.25],
         ruleDesc: v => `大幅提高三分出手率，命中三分额外 +${Math.round(v * 100)}% 钞票！`,
       },
-      sleeve: {
-        name: '水花护臂', basePower: 40,
+      r2: {
         ruleTag: '一球双连击', ruleType: 'double_streak', ruleVals: [0.24, 0.30, 0.36, 0.43, 0.50, 0.58, 0.67, 0.76, 0.86, 0.96],
         ruleDesc: v => `命中三分有 ${Math.round(v * 100)}% 概率直接连击 +2！`,
       },
-      pad: {
-        name: '水花护膝', basePower: 36,
+      r3: {
         ruleTag: '打铁护盾', ruleType: 'brick_shield', ruleVals: [1, 1, 1, 2, 2, 2, 2, 3, 3, 4],
         ruleDesc: v => `自带 ${v} 层护盾（自动恢复），打铁时免疫断连！`,
       },
-    },
-    set2Desc: '2件套：自身能力值 +20%，三分钞票 +35%',
-    set2: { powerPct: 0.20, threeCash: 0.35 },
-    set3Desc: '3件套【水花套】：能力值 +40%，滚烫状态三分双倍钞票，全队命中 +6%',
-    set3: { powerPct: 0.40, zoneSplash: true, teamHit: 0.06 },
+    }),
+    tiers: [
+      { need: 2,  desc: '2件套：自身能力 +20%，三分钞票 +35%', eff: { powerPct: 0.20, threeCash: 0.35 } },
+      { need: 4,  desc: '4件套：自身能力 +40%，滚烫状态三分双倍钞票，全队命中 +6%', eff: { powerPct: 0.40, zoneSplash: true, teamHit: 0.06 } },
+      { need: 6,  desc: '6件套：全队能力 +20%，三分钞票再 +60%，全队命中再 +5%', eff: { teamPowerPct: 0.20, threeCash: 0.60, teamHit: 0.05 } },
+      { need: 10, desc: '10件满套【👑水花终极神装】：自身能力 +95%，三分印钞再翻倍！', eff: { powerPct: 0.95, threeCash: 1.00, zoneSplash: true } },
+    ],
   },
   dynasty: {
-    id: 'dynasty', name: '铁血套', icon: '🛡️', color: '#f472b6', zoneName: '铁血套',
+    id: 'dynasty', name: '铁血套', icon: '🛡️', color: '#f472b6', accent: '#500724', zoneName: '铁血套',
     archetype: '团队光环·寻宝流',
-    items: {
-      shoes: {
-        name: '铁血战靴', basePower: 40,
+    items: buildSetItems('铁血', {
+      r1: {
         ruleTag: '扣篮增伤', ruleType: 'dunk_boost', ruleVals: [0.12, 0.16, 0.20, 0.25, 0.31, 0.38, 0.45, 0.54, 0.64, 0.76],
         ruleDesc: v => `扣篮命中时，本球得分额外提升 +${Math.round(v * 100)}%！`,
       },
-      sleeve: {
-        name: '铁血护臂', basePower: 38,
+      r2: {
         ruleTag: '打铁吸金', ruleType: 'brick_cash', ruleVals: [0.6, 0.75, 0.9, 1.1, 1.3, 1.55, 1.8, 2.1, 2.45, 2.85],
         ruleDesc: v => `即便打铁也抢下前板赚取 ${Math.round(v * 100)}% 基准钞票！`,
       },
-      pad: {
-        name: '铁血护膝', basePower: 38,
+      r3: {
         ruleTag: '铁血保连', ruleType: 'keep_streak', ruleVals: [0.30, 0.36, 0.42, 0.49, 0.56, 0.63, 0.71, 0.79, 0.87, 0.95],
         ruleDesc: v => `断连时保留 ${Math.round(v * 100)}% 连击层数不归零！`,
       },
-    },
-    set2Desc: '2件套：自身能力值 +20%，全队绝技触发率 +8%',
-    set2: { powerPct: 0.20, teamSkill: 0.08 },
-    set3Desc: '3件套【铁血套】：全队能力值 +25%，过关护具掉率 +3% 且高品质概率提升',
-    set3: { powerPct: 0.25, teamPowerPct: 0.25, gearDropBonus: 0.03, zoneDynasty: true },
+    }),
+    tiers: [
+      { need: 2,  desc: '2件套：自身能力 +20%，全队绝技触发率 +8%', eff: { powerPct: 0.20, teamSkill: 0.08 } },
+      { need: 4,  desc: '4件套：全队能力 +25%，过关护具掉率 +4% 且高品质提升', eff: { powerPct: 0.25, teamPowerPct: 0.25, gearDropBonus: 0.04, zoneDynasty: true } },
+      { need: 6,  desc: '6件套：全队能力再 +30%，过关护具掉率再 +5%', eff: { teamPowerPct: 0.30, gearDropBonus: 0.05 } },
+      { need: 10, desc: '10件满套【👑铁血终极神装】：全队能力 +60%，护具寻宝掉率拉满！', eff: { powerPct: 0.90, teamPowerPct: 0.60, gearDropBonus: 0.08, zoneDynasty: true } },
+    ],
+  },
+  air: {
+    id: 'air', name: '飞人套', icon: '⚡', color: '#fb923c', accent: '#7c2d12', zoneName: '飞人套',
+    archetype: '暴力扣篮·极速爆发流',
+    items: buildSetItems('飞人', {
+      r1: {
+        ruleTag: '暴力战斧扣篮', ruleType: 'dunk_boost', ruleVals: [0.18, 0.24, 0.30, 0.38, 0.46, 0.56, 0.68, 0.80, 0.94, 1.10],
+        ruleDesc: v => `扣篮得分大幅飙升 +${Math.round(v * 100)}%！`,
+      },
+      r2: {
+        ruleTag: '空中连击追扣', ruleType: 'clutch_followup', ruleVals: [0.18, 0.23, 0.28, 0.34, 0.40, 0.48, 0.56, 0.65, 0.74, 0.85],
+        ruleDesc: v => `命中后 ${Math.round(v * 100)}% 概率空中二次补扣追击！`,
+      },
+      r3: {
+        ruleTag: '飞天保连', ruleType: 'putback_save', ruleVals: [0.25, 0.31, 0.37, 0.44, 0.51, 0.58, 0.66, 0.74, 0.82, 0.90],
+        ruleDesc: v => `打铁时 ${Math.round(v * 100)}% 概率飞身补扣保连！`,
+      },
+    }),
+    tiers: [
+      { need: 2,  desc: '2件套：自身能力 +24%，全队命中率 +4%', eff: { powerPct: 0.24, teamHit: 0.04 } },
+      { need: 4,  desc: '4件套：自身能力 +48%，护具触发率 +18%，全队绝技 +10%', eff: { powerPct: 0.48, ruleBoost: 0.18, teamSkill: 0.10 } },
+      { need: 6,  desc: '6件套：全队能力 +26%，全队命中 +6%，精英关得分 +30%', eff: { teamPowerPct: 0.26, teamHit: 0.06, eliteBonus: 0.30 } },
+      { need: 10, desc: '10件满套【👑飞人终极神装】：自身能力 +110%，全队能力 +35%！', eff: { powerPct: 1.10, teamPowerPct: 0.35, eliteBonus: 0.60 } },
+    ],
   },
 };
 

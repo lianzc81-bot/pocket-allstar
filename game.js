@@ -36,17 +36,17 @@ import {
   ORIGINAL_AWAKEN_STAGES,
   ORIGINAL_AWAKEN_TITLES,
 } from './data.js';
-import { renderAvatarSVG } from './avatars.js';
+import { renderAvatarSVG, renderFullBodyGearSVG } from './avatars.js';
 import { renderGearSVG } from './gearArt.js';
 import { sound } from './audio.js';
 
 const SAVE_KEY = 'legend_pack_league_v6_199_rare';
-const APP_VERSION = '2.9.6';
-const APP_BUILD = 2026121615;
+const APP_VERSION = '3.0.0';
+const APP_BUILD = 2026121620;
 const FALLBACK_CHANGELOG = [
-  '✨ 一键合成 / 一键进阶全展示：批量进阶球星、批量合成球员与批量打造护具时，结果页现在以多卡网格完整展示本次全部产出！',
-  '🃏 战术卡全开放自由搭配：全部 15 张流派战术卡直接开放给玩家，随时点开「🃏 战术」自由装备/切换（最多同时装备 6 张）',
-  '🔥 赛事季后赛难度全面上调 + 删除预设阵容栏：季后赛各轮与总决赛更具挑战性，阵容界面更简洁！',
+  '🎽 v3.0.0 完整 10 部位可视化穿戴护具系统上线！新增发带、护目镜、压缩内衬、护臂、护肘、护腕、护腰带、紧身护腿、护膝、战靴共 10 种护具！',
+  '🧍 球星全身试衣间实时穿戴：打开任意球星配装页，可直观看到球员从头到脚穿戴的所有护具与套装流光，支持「⚡ 一键最优穿戴」！',
+  '🔥 四大传奇套装（🐍曼巴套 / 💦水花套 / 🛡️铁血套 / ⚡飞人套）全面支持 2 / 4 / 6 / 10 件套多档特效，10 件满套激活终极神装光环！',
 ];
 
 let pendingUpdateInfo = null;
@@ -60,8 +60,14 @@ function nextUid() {
 }
 
 // ================= STATE =================
+function makeEmptyGearMap() {
+  const g = {};
+  for (const sl of GEAR_SLOTS) g[sl.id] = null;
+  return g;
+}
+
 function makeRosterEntry() {
-  return { level: 1, tier: 0, gear: { shoes: null, sleeve: null, pad: null } };
+  return { level: 1, tier: 0, gear: makeEmptyGearMap() };
 }
 
 function createInitialState() {
@@ -174,14 +180,14 @@ function loadState() {
       const p = PLAYER_MAP[id];
       const isS = p.grade === 'S';
       const tier = isS ? Math.max(0, Math.min(2, Number(e.tier ?? (e.isSS ? 1 : 0)) || 0)) : 0;
+      const normGear = makeEmptyGearMap();
+      for (const sl of GEAR_SLOTS) {
+        normGear[sl.id] = migrateGearItem(e.gear?.[sl.id]);
+      }
       normRoster[id] = {
         level: e.level || 1,
         tier,
-        gear: {
-          shoes: migrateGearItem(e.gear?.shoes),
-          sleeve: migrateGearItem(e.gear?.sleeve),
-          pad: migrateGearItem(e.gear?.pad),
-        },
+        gear: normGear,
       };
     }
     const normLineup = { ...base.lineup, ...(parsed.lineup || {}) };
@@ -498,15 +504,27 @@ function getPlayerGearBonuses(playerId) {
     if (!g) continue;
     flatPower += getGearPiecePower(g);
     const gm = getGearDisplayMeta(g);
-    if (gm.hasAffix) {
+    if (gm.hasAffix && gm.item.ruleType) {
       counts[g.seriesId] = (counts[g.seriesId] || 0) + 1;
-      rules[gm.item.ruleType] = getGearRuleValue(g);
+      const rv = getGearRuleValue(g);
+      rules[gm.item.ruleType] = Math.max(rules[gm.item.ruleType] || 0, rv);
     }
   }
   for (const [sid, c] of Object.entries(counts)) {
     const s = GEAR_SERIES[sid];
-    if (c >= 3) { zoneSeries = s; applySetEff(pct, s.set3); activeSets.push({ series: s, count: 3, desc: s.set3Desc, isZone: true }); }
-    else if (c >= 2) { applySetEff(pct, s.set2); activeSets.push({ series: s, count: 2, desc: s.set2Desc, isZone: false }); }
+    if (!s || !Array.isArray(s.tiers)) continue;
+    let highestTier = null;
+    for (const tr of s.tiers) {
+      if (c >= tr.need) {
+        applySetEff(pct, tr.eff);
+        highestTier = tr;
+      }
+    }
+    if (highestTier) {
+      const isZone = c >= 4;
+      if (isZone) zoneSeries = s;
+      activeSets.push({ series: s, count: c, need: highestTier.need, desc: highestTier.desc, isZone });
+    }
   }
   return { flatPower, pct, rules, activeSets, zoneSeries };
 }
@@ -2496,7 +2514,7 @@ function openPlayerDetail(playerId, playSfx = true) {
       }).join('');
       const setHtml = st.activeSets.length
         ? `<div class="detail-gear-sets">${st.activeSets.map(a => `${a.isZone ? '👑' : '✨'} ${a.desc}`).join('<br/>')}</div>`
-        : `<div class="detail-gear-sets muted">点击槽位穿戴或更换稀世护具 · 集齐 2/3 件激活套装</div>`;
+        : `<div class="detail-gear-sets muted">点击任意槽位打开全身 10 部位试衣间 · 集齐 2/4/6/10 件激活多档套装</div>`;
       gearSectionHtml = `
         <div class="detail-gear-panel">
           <div class="dgp-head">🛡️ 护具配置（点击槽位穿戴/更换）</div>
@@ -2623,7 +2641,7 @@ function openGearDetail(gear, ownerId = null, playSfx = true) {
   const ruleBoxHtml = gm.hasAffix
     ? `
       <div class="detail-box"><b>⚡ ${gm.item.ruleTag}</b><br/>${gm.item.ruleDesc(getGearRuleValue(gear))}</div>
-      <div class="detail-box" style="color:#cbd5e1">${gm.series.set2Desc}<br/><span style="color:#fde047">${gm.series.set3Desc}</span></div>
+      <div class="detail-box" style="color:#cbd5e1">${gm.series.tiers.map((t, i) => `<div style="${i >= 2 ? 'color:#fde047' : ''}">${t.desc}</div>`).join('')}</div>
     `
     : `<div class="detail-box" style="color:#94a3b8;text-align:center">⚙️ 当前为基础护具（仅提供战力）<br/>点击下方「🔨 打造词条」有几率觉醒 <b>💦水花 / 🛡️铁血 / 🐍曼巴</b> 词条！</div>`;
 
@@ -2641,7 +2659,7 @@ function openGearDetail(gear, ownerId = null, playSfx = true) {
           <span>🔨 装备词条打造</span>
           <span>${Math.round(GEAR_DIRECT_FORGE_RATE * 100)}% 概率出词条</span>
         </div>
-        <div class="df-sub">可打造出三大传奇词条：💦水花 ｜ 🛡️铁血 ｜ 🐍曼巴（穿齐2/3件激活套装）</div>
+        <div class="df-sub">可打造出四大传奇词条：💦水花 ｜ 🛡️铁血 ｜ 🐍曼巴 ｜ ⚡飞人（穿齐 2/4/6/10 件激活套装）</div>
         <button class="big-btn primary" id="btn-forge-gear-affix" ${canAffordForge ? '' : 'disabled'}>
           🔨 ${gm.hasAffix ? '重铸词条' : '打造词条'}（${formatMoney(forgeCost)}）
         </button>
@@ -3522,35 +3540,98 @@ function openGearModal(playerId, slotId = 'shoes') {
   document.getElementById('gear-modal').classList.remove('hidden');
 }
 
+function autoEquipBestGearForPlayer(playerId) {
+  const owned = state.roster[playerId];
+  if (!owned) return;
+  let changed = 0;
+  for (const sl of GEAR_SLOTS) {
+    const cur = owned.gear[sl.id];
+    const curScore = cur ? (cur.tier * 100 + (GEAR_SERIES[cur.seriesId] ? 35 : 0)) : -1;
+    const cands = state.gearBag
+      .filter(g => g.slotId === sl.id)
+      .sort((a, b) => (b.tier * 100 + (GEAR_SERIES[b.seriesId] ? 35 : 0)) - (a.tier * 100 + (GEAR_SERIES[a.seriesId] ? 35 : 0)));
+    if (cands.length > 0) {
+      const best = cands[0];
+      const bestScore = best.tier * 100 + (GEAR_SERIES[best.seriesId] ? 35 : 0);
+      if (bestScore > curScore) {
+        if (cur) state.gearBag.push(cur);
+        state.gearBag = state.gearBag.filter(x => x.uid !== best.uid);
+        owned.gear[sl.id] = best;
+        changed += 1;
+      }
+    }
+  }
+  if (changed === 0) {
+    showToast('当前已穿戴背包中各部位最强护具');
+    return;
+  }
+  sound.playUpgrade();
+  saveState();
+  renderGearModal();
+  renderAllPanels();
+  if (activeDetailPlayerId === playerId && !document.getElementById('detail-modal').classList.contains('hidden')) openPlayerDetail(playerId, false);
+  showToast(`⚡ 已一键换上 ${changed} 件更强护具！`);
+}
+
+function unequipAllGearForPlayer(playerId) {
+  const owned = state.roster[playerId];
+  if (!owned) return;
+  let removed = 0;
+  for (const sl of GEAR_SLOTS) {
+    if (owned.gear[sl.id]) {
+      state.gearBag.push(owned.gear[sl.id]);
+      owned.gear[sl.id] = null;
+      removed += 1;
+    }
+  }
+  if (removed === 0) { showToast('当前未穿戴任何护具'); return; }
+  sound.playClick();
+  saveState();
+  renderGearModal();
+  renderAllPanels();
+  if (activeDetailPlayerId === playerId && !document.getElementById('detail-modal').classList.contains('hidden')) openPlayerDetail(playerId, false);
+  showToast(`🧹 已卸下全部 ${removed} 件护具到背包`);
+}
+
 function renderGearModal() {
   const { playerId, slotId } = activeGearModal;
   if (!playerId) return;
   const p = PLAYER_MAP[playerId], owned = state.roster[playerId], st = getPlayerStats(playerId, true);
+  const eqCount = GEAR_SLOTS.filter(sl => Boolean(owned.gear[sl.id])).length;
 
   document.getElementById('gs-avatar').innerHTML = renderFramedPlayer(p, { gradeId: st.gradeObj.id, zone: Boolean(st.zoneSeries) });
-  document.getElementById('gs-name').textContent = p.name;
+  document.getElementById('gs-name').textContent = `${p.name} · 穿戴 ${eqCount}/10`;
   document.getElementById('gs-sub').textContent = `能力值 ${formatPower(st.power)}${st.zoneSeries ? ` · ${st.zoneSeries.icon}${st.zoneSeries.name}` : ''}`;
 
-  const slotsRow = document.getElementById('gs-slots-row');
-  slotsRow.innerHTML = '';
+  // Live full-body visual paper-doll wearing all equipped gear!
+  const fbEl = document.getElementById('gs-fullbody');
+  if (fbEl) fbEl.innerHTML = renderFullBodyGearSVG(p, owned.gear, st.zoneSeries);
+
+  const leftCol = document.getElementById('gs-slots-left');
+  const rightCol = document.getElementById('gs-slots-right');
+  if (leftCol) leftCol.innerHTML = '';
+  if (rightCol) rightCol.innerHTML = '';
+
   GEAR_SLOTS.forEach(sl => {
     const eq = owned.gear[sl.id];
     const box = document.createElement('div');
-    box.className = `gs-slot-box ${slotId === sl.id ? 'selected' : ''}`;
+    box.className = `pd-slot ${slotId === sl.id ? 'selected' : ''}`;
     if (eq) {
       const gm = getGearDisplayMeta(eq);
-      box.innerHTML = `${renderFramedGear(eq)}<div class="gs-slot-title" style="color:${gm.color}">${gm.name}</div><div class="gs-slot-sub">${gm.hasAffix ? `⚡${gm.ruleTag}` : '⚙️无词条'}</div>`;
+      box.style.borderColor = slotId === sl.id ? '#fde047' : gm.q.color;
+      box.innerHTML = `${renderFramedGear(eq)}<div class="pd-slot-lbl" style="color:${gm.color}">${sl.short}</div>`;
     } else {
-      box.innerHTML = `<div style="font-size:22px;opacity:0.4;margin:8px 0">${sl.icon}</div><div class="gs-slot-title">${sl.short}</div><div class="gs-slot-sub">空</div>`;
+      box.innerHTML = `<div class="pd-slot-empty">${sl.icon}</div><div class="pd-slot-lbl">${sl.short}</div>`;
     }
     box.addEventListener('click', () => { sound.playClick(); activeGearModal.slotId = sl.id; renderGearModal(); });
-    slotsRow.appendChild(box);
+    if (sl.side === 'left' && leftCol) leftCol.appendChild(box);
+    else if (rightCol) rightCol.appendChild(box);
   });
 
   const setBox = document.getElementById('gs-set-status');
   setBox.innerHTML = st.activeSets.length
-    ? st.activeSets.map(a => `<div class="set-lit">${a.isZone ? '👑' : '✨'} ${a.series.name}(${a.count}/3) · ${a.desc}</div>`).join('')
-    : `<div>通关精英关必掉随机护具（C- ~ S级）· 集齐 2/3 件激活套装</div>`;
+    ? st.activeSets.map(a => `<div class="set-lit">${a.count >= 10 ? '👑' : a.isZone ? '🔥' : '✨'} ${a.series.name}(${a.count}/10) · ${a.desc}</div>`).join('')
+    : `<div>穿齐同词条 2 / 4 / 6 / 10 件激活多档套装（曼巴 / 水花 / 铁血 / 飞人）</div>`;
 
   const list = document.getElementById('gs-pick-list');
   list.innerHTML = '';
@@ -4424,7 +4505,7 @@ function renderRosterList() {
       const aSet = stats.activeSets[0].series;
       gearPill = `<span class="gear-mini-pill lit">${aSet.icon}${aSet.name}·2</span>`;
     } else if (eqGearCnt > 0) {
-      gearPill = `<span class="gear-mini-pill lit">🛡️${eqGearCnt}/3</span>`;
+      gearPill = `<span class="gear-mini-pill lit">🛡️${eqGearCnt}/10</span>`;
     } else if (stats.gearUnlocked) {
       gearPill = `<span class="gear-mini-pill">🛡️配装</span>`;
     }
@@ -4554,7 +4635,7 @@ function renderGearTab() {
       chip.style.borderColor = s.color;
       chip.style.color = s.color;
       chip.textContent = `${s.icon} ${s.name}`;
-      chip.addEventListener('click', () => { sound.playClick(); showToast(`${s.icon} ${s.name}：${s.set2Desc} ｜ ${s.set3Desc}`); });
+      chip.addEventListener('click', () => { sound.playClick(); showToast(`${s.icon} ${s.name}：${s.tiers.map(t => t.desc).join(' ｜ ')}`); });
       strip.appendChild(chip);
     });
   }
@@ -5685,6 +5766,10 @@ function bindEvents() {
   document.getElementById('btn-open-again').addEventListener('click', () => { if (activePackSession) openPackModal(activePackSession.pack.id); });
 
   document.getElementById('btn-close-gear').addEventListener('click', () => { sound.playClick(); document.getElementById('gear-modal').classList.add('hidden'); });
+  const autoEqGearBtn = document.getElementById('btn-auto-equip-gear');
+  if (autoEqGearBtn) autoEqGearBtn.addEventListener('click', () => { if (activeGearModal.playerId) autoEquipBestGearForPlayer(activeGearModal.playerId); });
+  const uneqAllGearBtn = document.getElementById('btn-unequip-all-gear');
+  if (uneqAllGearBtn) uneqAllGearBtn.addEventListener('click', () => { if (activeGearModal.playerId) unequipAllGearForPlayer(activeGearModal.playerId); });
   document.getElementById('btn-close-detail').addEventListener('click', () => { sound.playClick(); document.getElementById('detail-modal').classList.add('hidden'); });
   document.getElementById('detail-modal').addEventListener('click', e => { if (e.target.id === 'detail-modal') document.getElementById('detail-modal').classList.add('hidden'); });
 

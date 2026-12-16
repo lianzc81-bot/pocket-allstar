@@ -6,7 +6,7 @@
 
 [![Online Demo](https://img.shields.io/badge/立即开玩-Cloudflare_Pages-f97316?style=for-the-badge&logo=cloudflare&logoColor=white)](https://legend-pack-league.pages.dev)
 [![Android APK](https://img.shields.io/badge/Android_APK-下载安装包-22c55e?style=for-the-badge&logo=android&logoColor=white)](https://github.com/lianzc81-bot/pocket-allstar/releases/latest)
-[![Version](https://img.shields.io/badge/Version-v2.9.6-3b82f6?style=for-the-badge)](./version.json)
+[![Version](https://img.shields.io/badge/Version-v3.0.0-3b82f6?style=for-the-badge)](./version.json)
 [![Players](https://img.shields.io/badge/全明星图鉴-100_位球星-10b981?style=for-the-badge)](./球员名单.md)
 
 [🎮 在线试玩](https://legend-pack-league.pages.dev) · [📱 安卓 APK 下载](https://github.com/lianzc81-bot/pocket-allstar/releases/latest) · [📸 截图预览](#-游戏截图预览) · [📋 100人球员名单](./球员名单.md) · [✨ 核心玩法](#-核心玩法)
@@ -170,6 +170,11 @@ python -m http.server 8080
 ---
 
 ## 📝 近期更新日志
+
+### `v3.0.0`
+- **🎽 完整 10 部位可视化穿戴护具系统**：护具扩充至 **10 大部位**（发带、护目镜、压缩内衬、护臂、护肘、护腕、护腰带、紧身护腿、护膝、战靴），全部配有专属卡通矢量图标
+- **🧍 球星全身试衣间**：配装界面升级为全身可视化人形展示，穿戴任意护具实时呈现在球星身上，内置「⚡ 一键最优穿戴」与「🧹 卸下全部」
+- **🔥 四大传奇套装（2/4/6/10 件套）**：新增 **⚡ 飞人套**，与 **🐍 曼巴套 / 💦 水花套 / 🛡️ 铁血套** 共同支持 2/4/6/10 件多档套装特效
 
 ### `v2.9.6`
 - **✨ 批量合成 / 进阶全卡片展示**：一键进阶、一键合成球员与一键打造护具时，结果弹窗以多卡网格完整呈现全部产出

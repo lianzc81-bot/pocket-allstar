@@ -369,21 +369,31 @@
       </div>
     </div>
 
-    <!-- MODAL 3: Player Gear Equip Sheet -->
+    <!-- MODAL 3: v3.0.0 10-Slot Visual Paper-Doll Gear Dressing Room -->
     <div class="modal-backdrop hidden" id="gear-modal">
-      <div class="gear-sheet">
+      <div class="gear-sheet paperdoll-sheet">
         <div class="gear-sheet-head">
           <div class="gs-player-info">
             <div id="gs-avatar"></div>
             <div>
               <div class="gs-name" id="gs-name">库日天</div>
-              <div class="gs-sub" id="gs-sub">评分 105</div>
+              <div class="gs-sub" id="gs-sub">能力值 105</div>
             </div>
           </div>
           <button class="mini-icon-btn" id="btn-close-gear">✕</button>
         </div>
 
-        <div class="gs-slots-row" id="gs-slots-row"></div>
+        <div class="gs-quick-actions">
+          <button type="button" class="action-pill-btn gold" id="btn-auto-equip-gear">⚡ 一键最优穿戴</button>
+          <button type="button" class="action-pill-btn" id="btn-unequip-all-gear">🧹 卸下全部</button>
+        </div>
+
+        <div class="paperdoll-stage">
+          <div class="pd-col" id="gs-slots-left"></div>
+          <div class="pd-center" id="gs-fullbody"></div>
+          <div class="pd-col" id="gs-slots-right"></div>
+        </div>
+
         <div class="gs-set-status" id="gs-set-status"></div>
         <div class="gs-pick-list" id="gs-pick-list"></div>
       </div>
