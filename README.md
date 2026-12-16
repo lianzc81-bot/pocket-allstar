@@ -6,7 +6,7 @@
 
 [![Online Demo](https://img.shields.io/badge/立即开玩-Cloudflare_Pages-f97316?style=for-the-badge&logo=cloudflare&logoColor=white)](https://legend-pack-league.pages.dev)
 [![Android APK](https://img.shields.io/badge/Android_APK-下载安装包-22c55e?style=for-the-badge&logo=android&logoColor=white)](https://github.com/lianzc81-bot/pocket-allstar/releases/latest)
-[![Version](https://img.shields.io/badge/Version-v2.7.0-3b82f6?style=for-the-badge)](./version.json)
+[![Version](https://img.shields.io/badge/Version-v2.8.0-3b82f6?style=for-the-badge)](./version.json)
 [![Players](https://img.shields.io/badge/全明星图鉴-100_位球星-10b981?style=for-the-badge)](./球员名单.md)
 
 [🎮 在线试玩](https://legend-pack-league.pages.dev) · [📱 安卓 APK 下载](https://github.com/lianzc81-bot/pocket-allstar/releases/latest) · [📸 截图预览](#-游戏截图预览) · [📋 100人球员名单](./球员名单.md) · [✨ 核心玩法](#-核心玩法)
@@ -170,6 +170,11 @@ python -m http.server 8080
 ---
 
 ## 📝 近期更新日志
+
+### `v2.8.0`
+- **🃏 局内肉鸽战术卡三选一**：每通关 3 关获 1 次三选一（15 张流派战术卡可叠加升级 Lv.2），每世王朝可自由构筑不同流派
+- **🔋 体力轮换系统**：首发投篮消耗体力、板凳自动回体，新增「🔄 自动轮换」开关，让 100 人图鉴与替补深度真正发挥价值
+- **📅 留存与每日成长体系**：新增 7 天连续签到（第 7 天必得 S 超巨）、每日 5 项任务与 30/60/100 活跃宝箱、免费抽卡券、离线额外掉护具与抽卡券+每日免费双倍领取、主页智能下一步目标追踪条
 
 ### `v2.7.0`
 - **装备词条打造重做**：闯关与精英关掉落改为无词条基础护具，仅通过「装备打造」觉醒三大传奇词条（💦水花 / 🛡️铁血 / 🐍曼巴）

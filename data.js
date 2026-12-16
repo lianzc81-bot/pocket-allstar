@@ -543,3 +543,109 @@ export const MISSIONS = [
   { id: 'm7', text: '穿戴 1 件护具卡', rewardCash: 3600, rewardText: '$3.6K', check: (s, h) => h.equippedGearCount() >= 1 },
   { id: 'm8', text: '闯过第 10 关精英关', rewardCash: 8000, rewardText: '$8K', check: s => s.stage >= 11 },
 ];
+
+// ================= 7-DAY SIGN-IN REWARDS =================
+export const DAILY_SIGNIN_REWARDS = [
+  { day: 1, icon: '💵', label: '$2,000',      cash: 2000,  tickets: 0, gear: 0, guaranteedS: false },
+  { day: 2, icon: '🎟️', label: '抽卡券 ×3',   cash: 0,     tickets: 3, gear: 0, guaranteedS: false },
+  { day: 3, icon: '🛡️', label: '护具礼盒 ×1', cash: 3000,  tickets: 0, gear: 1, guaranteedS: false },
+  { day: 4, icon: '🎟️', label: '抽卡券 ×5',   cash: 0,     tickets: 5, gear: 0, guaranteedS: false },
+  { day: 5, icon: '💰', label: '$15K + 护具', cash: 15000, tickets: 0, gear: 1, guaranteedS: false },
+  { day: 6, icon: '🎫', label: '十连券 ×1',   cash: 0,     tickets: 10, gear: 0, guaranteedS: false },
+  { day: 7, icon: '🌟', label: '必得 S 超巨', cash: 10000, tickets: 0, gear: 0, guaranteedS: true  },
+];
+
+// ================= DAILY TASKS & ACTIVITY CHESTS =================
+export const DAILY_TASKS = [
+  { id: 'dt_shots',   icon: '🏀', text: '累计命中 40 球',     statKey: 'shotsMade',    target: 40, act: 20, rewardText: '$3,000',     cash: 3000, tickets: 0 },
+  { id: 'dt_stages',  icon: '🏁', text: '通过 5 个关卡',      statKey: 'stagesCleared', target: 5,  act: 20, rewardText: '抽卡券 ×2',  cash: 0,    tickets: 2 },
+  { id: 'dt_pulls',   icon: '🎴', text: '抽取 10 张球星卡',   statKey: 'pulls',        target: 10, act: 20, rewardText: '$5,000',     cash: 5000, tickets: 0 },
+  { id: 'dt_clutch',  icon: '🔥', text: '开启 2 次关键时刻',  statKey: 'clutchUsed',   target: 2,  act: 20, rewardText: '抽卡券 ×2',  cash: 0,    tickets: 2 },
+  { id: 'dt_craft',   icon: '🔨', text: '合成或打造 1 次',    statKey: 'crafts',       target: 1,  act: 20, rewardText: '抽卡券 ×3',  cash: 0,    tickets: 3 },
+];
+
+export const DAILY_CHESTS = [
+  { id: 'dc_30',  needAct: 30,  icon: '🎁', label: '30 活跃',  rewardText: '抽卡券 ×3',        cash: 2500,  tickets: 3, gear: 0 },
+  { id: 'dc_60',  needAct: 60,  icon: '🧰', label: '60 活跃',  rewardText: '护具×1 + 券×3',    cash: 6000,  tickets: 3, gear: 1 },
+  { id: 'dc_100', needAct: 100, icon: '👑', label: '100 活跃', rewardText: '十连券 + 稀世护具', cash: 15000, tickets: 10, gear: 1, highGear: true },
+];
+
+// ================= ROGUELIKE TACTIC CARDS (3-PICK-1 DRAFT EVERY 3 STAGES) =================
+export const MAX_ACTIVE_TACTICS = 6;
+export const TACTIC_CARDS = [
+  {
+    id: 'tc_run_gun', name: '跑轰三分雨', icon: '💦', rarity: 'rare', tag: '三分流',
+    desc: '三分出手倾向 +25%，三分得分 +30%（命中率 -4%）',
+    effect: { threeProb: 0.25, threeScore: 0.30, hitDelta: -0.04 },
+  },
+  {
+    id: 'tc_paint_king', name: '禁区统治', icon: '💪', rarity: 'rare', tag: '扣篮流',
+    desc: '扣篮得分 +45%，扣篮命中额外 +1 连击',
+    effect: { dunkScore: 0.45, dunkExtraStreak: 1 },
+  },
+  {
+    id: 'tc_laser_aim', name: '精准制导', icon: '🎯', rarity: 'common', tag: '稳健流',
+    desc: '全队基础命中率 +10%，稳定连击不打铁',
+    effect: { hitDelta: 0.10 },
+  },
+  {
+    id: 'tc_fast_break', name: '闪电快攻', icon: '⚡', rarity: 'rare', tag: '攻速流',
+    desc: '全队出手速度 +22%，所有进球钞票 +15%',
+    effect: { speedBonus: 0.22, cashMult: 0.15 },
+  },
+  {
+    id: 'tc_hot_killer', name: '滚烫杀手', icon: '🔥', rarity: 'rare', tag: '连击流',
+    desc: '连击 ≥ 6 时全队得分 +35%',
+    effect: { hotScoreBonus: 0.35 },
+  },
+  {
+    id: 'tc_hero_ball', name: '巨星单打', icon: '👑', rarity: 'epic', tag: '核心流',
+    desc: '队内最高战力球星绝技触发 +25%、得分 +40%',
+    effect: { aceSkill: 0.25, aceScore: 0.40 },
+  },
+  {
+    id: 'tc_clutch_gene', name: '关键先生', icon: '🐍', rarity: 'rare', tag: '爆发流',
+    desc: '关键时刻持续 +2.5 秒，蓄能速度 +30%',
+    effect: { clutchDur: 2.5, clutchChargeMult: 0.30 },
+  },
+  {
+    id: 'tc_cash_printer', name: '球馆印钞机', icon: '💵', rarity: 'common', tag: '发育流',
+    desc: '所有进球与过关钞票收益 +30%',
+    effect: { cashMult: 0.30 },
+  },
+  {
+    id: 'tc_iron_rebound', name: '铁血前板', icon: '🛡️', rarity: 'common', tag: '保连流',
+    desc: '打铁时 35% 概率抢下前板保连不中断',
+    effect: { keepStreak: 0.35 },
+  },
+  {
+    id: 'tc_boss_slayer', name: '精英猎手', icon: '⚔️', rarity: 'epic', tag: '攻坚流',
+    desc: '20 秒限时精英关全队得分 +38%',
+    effect: { eliteScore: 0.38 },
+  },
+  {
+    id: 'tc_team_ball', name: '团队篮球', icon: '🌟', rarity: 'epic', tag: '光环流',
+    desc: '全队 5 人配合默契，整体能力值 +18%',
+    effect: { teamPowerPct: 0.18 },
+  },
+  {
+    id: 'tc_stamina_pro', name: '体能特训', icon: '🔋', rarity: 'common', tag: '轮换流',
+    desc: '首发体力消耗 -35%，替补体力恢复 +45%',
+    effect: { staminaDrainMult: -0.35, staminaRecovMult: 0.45 },
+  },
+  {
+    id: 'tc_gambler_3', name: '赌徒三分', icon: '🎲', rarity: 'epic', tag: '高风险',
+    desc: '三分得分 +60%、三分钞票 +40%（命中率 -8%）',
+    effect: { threeScore: 0.60, threeCash: 0.40, hitDelta: -0.08 },
+  },
+  {
+    id: 'tc_buzzer_beater', name: '读秒绝杀', icon: '🏆', rarity: 'epic', tag: '精英绝杀',
+    desc: '精英关最后 8 秒全员必中且得分 +50%',
+    effect: { buzzerBeater: true },
+  },
+  {
+    id: 'tc_legend_aura', name: '传奇战术板', icon: '✨', rarity: 'epic', tag: '全能流',
+    desc: '全队绝技触发率 +16%，护具词条触发率 +14%',
+    effect: { skillChance: 0.16, ruleBoost: 0.14 },
+  },
+];

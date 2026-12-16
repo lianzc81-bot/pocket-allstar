@@ -25,18 +25,23 @@ import {
   ELITE_BOSSES,
   MISSIONS,
   REDEEM_CODES,
+  DAILY_SIGNIN_REWARDS,
+  DAILY_TASKS,
+  DAILY_CHESTS,
+  MAX_ACTIVE_TACTICS,
+  TACTIC_CARDS,
 } from './data.js';
 import { renderAvatarSVG } from './avatars.js';
 import { renderGearSVG } from './gearArt.js';
 import { sound } from './audio.js';
 
 const SAVE_KEY = 'legend_pack_league_v6_199_rare';
-const APP_VERSION = '2.7.0';
-const APP_BUILD = 2026121607;
+const APP_VERSION = '2.8.0';
+const APP_BUILD = 2026121608;
 const FALLBACK_CHANGELOG = [
-  '重做装备词条系统：关卡掉落统一为基础无词条护具（提供品级基础战力），只有通过「装备打造」才有几率打造出三大传奇词条：💦水花 / 🛡️铁血 / 🐍曼巴',
-  '双途径打造词条：①「5 合 1 升阶打造」升阶时按品级 20%~80% 概率直接出词条；② 任意护具均可直接点击「🔨 打造词条」（40% 概率诞生 水花/铁血/曼巴 词条，也可重铸换流派）',
-  '穿齐 2/3 件相同词条护具即可激活对应「水花套 / 铁血套 / 曼巴套」强力套装效果（老存档已有词条护具完整保留）',
+  '🃏 局内肉鸽战术卡三选一：每通关 3 关获 1 次三选一（15 张流派战术卡可叠加升级 Lv.2），每世王朝都能玩出不同打法',
+  '🔋 体力轮换系统：首发投篮消耗体力，板凳球员自动快速回体，支持「🔄 自动轮换」让百人图鉴与替补阵容真正派上用场',
+  '📅 7天连续签到（第7天必得S超巨）、每日任务活跃宝箱、免费抽卡券、离线开箱掉护具+每日免费双倍、主页智能下一步目标',
 ];
 
 let pendingUpdateInfo = null;
@@ -92,6 +97,21 @@ function createInitialState() {
     rebirthCashBonus: 0,
     screenShake: true,
     soundEnabled: true,
+    freeTickets: 0,
+    autoRotate: true,
+    stamina: {},
+    activeTactics: [],
+    pendingTacticDrafts: 0,
+    tacticDraftPool: [],
+    tacticRerollUsed: false,
+    signin: { streak: 0, lastDate: '' },
+    daily: {
+      date: '',
+      stats: { shotsMade: 0, stagesCleared: 0, pulls: 0, clutchUsed: 0, crafts: 0 },
+      claimedTasks: [],
+      claimedChests: [],
+      offlineDoubleDate: '',
+    },
     stats: { packsOpened: 0, maxStreak: 0, playerSynthesized: 0, ssSynthesized: 0, gearDropped: 0, gearSynthesized: 0 },
     lastSavedAt: Date.now(),
   };
@@ -102,6 +122,9 @@ let currentPosFilter = 'ALL';
 let currentEraFilter = 'ALL';
 let currentCodexEra = 'ALL';
 let pendingOfflineCash = 0;
+let pendingOfflineGear = 0;
+let pendingOfflineTickets = 0;
+let activeGoalAction = null;
 let activePackSession = null;
 let activeGearModal = { playerId: null, slotId: 'shoes' };
 let activeBossSession = null;
@@ -180,9 +203,25 @@ function loadState() {
       rebirthCashBonus: Number(parsed.rebirthCashBonus) || 0,
       screenShake: parsed.screenShake !== false,
       soundEnabled: parsed.soundEnabled !== false,
+      freeTickets: Math.max(0, Number(parsed.freeTickets) || 0),
+      autoRotate: parsed.autoRotate !== false,
+      stamina: { ...(parsed.stamina || {}) },
+      activeTactics: Array.isArray(parsed.activeTactics) ? parsed.activeTactics.filter(t => t && TACTIC_CARDS.some(c => c.id === t.id)) : [],
+      pendingTacticDrafts: Math.max(0, Number(parsed.pendingTacticDrafts) || 0),
+      tacticDraftPool: Array.isArray(parsed.tacticDraftPool) ? parsed.tacticDraftPool.filter(id => TACTIC_CARDS.some(c => c.id === id)) : [],
+      tacticRerollUsed: Boolean(parsed.tacticRerollUsed),
+      signin: { streak: Number(parsed.signin?.streak) || 0, lastDate: String(parsed.signin?.lastDate || '') },
+      daily: {
+        date: String(parsed.daily?.date || ''),
+        stats: { ...base.daily.stats, ...(parsed.daily?.stats || {}) },
+        claimedTasks: Array.isArray(parsed.daily?.claimedTasks) ? parsed.daily.claimedTasks : [],
+        claimedChests: Array.isArray(parsed.daily?.claimedChests) ? parsed.daily.claimedChests : [],
+        offlineDoubleDate: String(parsed.daily?.offlineDoubleDate || ''),
+      },
       packMult: parsed.packMult === 10 ? 10 : 1,
       stats: { ...base.stats, ...(parsed.stats || {}) },
     };
+    ensureDailyFresh();
     sound.setEnabled(state.soundEnabled);
 
     const awaySec = Math.floor((Date.now() - (state.lastSavedAt || Date.now())) / 1000);
@@ -568,14 +607,498 @@ function getPlayerStats(playerId, includeGlobal = true) {
   };
 }
 
+// ================= v2.8.0 DAILY SIGN-IN, TASKS, TACTICS & STAMINA =================
+function getTodayKey() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function getYesterdayKey() {
+  const d = new Date(Date.now() - 86400000);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function ensureDailyFresh() {
+  const today = getTodayKey();
+  if (!state.daily || state.daily.date !== today) {
+    state.daily = {
+      date: today,
+      stats: { shotsMade: 0, stagesCleared: 0, pulls: 0, clutchUsed: 0, crafts: 0 },
+      claimedTasks: [],
+      claimedChests: [],
+      offlineDoubleDate: state.daily?.offlineDoubleDate === today ? today : '',
+    };
+  }
+  if (!state.signin) state.signin = { streak: 0, lastDate: '' };
+}
+
+function recordDailyStat(key, delta = 1) {
+  ensureDailyFresh();
+  state.daily.stats[key] = (state.daily.stats[key] || 0) + delta;
+}
+
+function getDailyActivity() {
+  ensureDailyFresh();
+  let act = 0;
+  for (const t of DAILY_TASKS) {
+    if (state.daily.claimedTasks.includes(t.id)) act += t.act;
+  }
+  return act;
+}
+
+function canClaimSignInToday() {
+  ensureDailyFresh();
+  return state.signin.lastDate !== getTodayKey();
+}
+
+function getNextSignInDayIndex() {
+  ensureDailyFresh();
+  const today = getTodayKey();
+  const yesterday = getYesterdayKey();
+  if (state.signin.lastDate === today) return Math.max(0, (state.signin.streak - 1) % 7);
+  if (state.signin.lastDate === yesterday) return state.signin.streak % 7;
+  return 0;
+}
+
+function hasAnyDailyRewardReady() {
+  ensureDailyFresh();
+  if (canClaimSignInToday()) return true;
+  for (const t of DAILY_TASKS) {
+    if (!state.daily.claimedTasks.includes(t.id) && (state.daily.stats[t.statKey] || 0) >= t.target) return true;
+  }
+  const act = getDailyActivity();
+  for (const ch of DAILY_CHESTS) {
+    if (!state.daily.claimedChests.includes(ch.id) && act >= ch.needAct) return true;
+  }
+  return false;
+}
+
+function grantGuaranteedSStar() {
+  const sPool = PLAYERS.filter(p => p.grade === 'S');
+  const unowned = sPool.filter(p => !state.roster[p.id]);
+  const pickFrom = unowned.length > 0 ? unowned : sPool;
+  const player = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+  markCodexUnlocked(player.id);
+  if (!state.roster[player.id]) {
+    state.roster[player.id] = makeRosterEntry();
+  } else {
+    state.dupCards[player.id] = (state.dupCards[player.id] || 0) + 1;
+  }
+  return player;
+}
+
+function claimDailySignIn() {
+  ensureDailyFresh();
+  const today = getTodayKey();
+  if (state.signin.lastDate === today) { showToast('今日已签到，明天继续来领！'); return; }
+  const idx = getNextSignInDayIndex();
+  const rw = DAILY_SIGNIN_REWARDS[idx];
+  state.signin.streak = idx + 1;
+  state.signin.lastDate = today;
+
+  if (rw.cash) state.cash += rw.cash;
+  if (rw.tickets) state.freeTickets = (state.freeTickets || 0) + rw.tickets;
+  for (let i = 0; i < (rw.gear || 0); i++) dropRareGearCard(state.stage, true, true);
+  let sStar = null;
+  if (rw.guaranteedS) sStar = grantGuaranteedSStar();
+
+  sound.playWin();
+  saveState();
+  renderDailyModal();
+  renderAllPanels();
+  showToast(sStar ? `🌟 第7天签到必得 S 超巨：【${sStar.name}】！` : `🎁 第 ${rw.day} 天签到成功：${rw.label}！`);
+}
+
+function claimDailyTask(taskId) {
+  ensureDailyFresh();
+  const t = DAILY_TASKS.find(x => x.id === taskId);
+  if (!t || state.daily.claimedTasks.includes(t.id)) return;
+  if ((state.daily.stats[t.statKey] || 0) < t.target) return;
+  state.daily.claimedTasks.push(t.id);
+  if (t.cash) state.cash += t.cash;
+  if (t.tickets) state.freeTickets = (state.freeTickets || 0) + t.tickets;
+  sound.playWin();
+  saveState();
+  renderDailyModal();
+  renderAllPanels();
+  showToast(`🎁 领取每日任务：${t.rewardText}（+${t.act}活跃）`);
+}
+
+function claimDailyChest(chestId) {
+  ensureDailyFresh();
+  const ch = DAILY_CHESTS.find(x => x.id === chestId);
+  if (!ch || state.daily.claimedChests.includes(ch.id)) return;
+  if (getDailyActivity() < ch.needAct) return;
+  state.daily.claimedChests.push(ch.id);
+  if (ch.cash) state.cash += ch.cash;
+  if (ch.tickets) state.freeTickets = (state.freeTickets || 0) + ch.tickets;
+  for (let i = 0; i < (ch.gear || 0); i++) dropRareGearCard(state.stage + (ch.highGear ? 15 : 0), Boolean(ch.highGear), true);
+  sound.playSSExplosion();
+  saveState();
+  renderDailyModal();
+  renderAllPanels();
+  showToast(`👑 开启 ${ch.label}宝箱：${ch.rewardText}！`);
+}
+
+function renderDailyModal() {
+  ensureDailyFresh();
+  const canSign = canClaimSignInToday();
+  const nextIdx = getNextSignInDayIndex();
+  const note = document.getElementById('signin-streak-note');
+  if (note) {
+    note.textContent = canSign
+      ? `今日可领第 ${nextIdx + 1} 天奖励 · 满 7 天必得 S 级超巨！`
+      : `已完成第 ${state.signin.streak} 天签到 · 明天再来领下一档！`;
+  }
+  const grid = document.getElementById('signin-grid');
+  if (grid) {
+    grid.innerHTML = DAILY_SIGNIN_REWARDS.map((rw, idx) => {
+      const claimed = canSign ? idx < nextIdx : idx <= nextIdx;
+      const isToday = canSign && idx === nextIdx;
+      return `
+        <div class="signin-day-card ${rw.day === 7 ? 'day-7' : ''} ${claimed ? 'claimed' : ''} ${isToday ? 'today' : ''}">
+          <div class="sd-day">第 ${rw.day} 天</div>
+          <div class="sd-icon">${rw.icon}</div>
+          <div class="sd-label">${rw.label}</div>
+          <div class="sd-status">${claimed ? '✅ 已领' : isToday ? '✨ 今日可领' : '待解锁'}</div>
+        </div>
+      `;
+    }).join('');
+  }
+  const signBtn = document.getElementById('btn-do-signin');
+  if (signBtn) {
+    signBtn.disabled = !canSign;
+    signBtn.textContent = canSign ? `🎁 立即领取第 ${nextIdx + 1} 天奖励` : '✅ 今日已签到';
+  }
+
+  const act = getDailyActivity();
+  const actBox = document.getElementById('daily-act-box');
+  if (actBox) {
+    actBox.innerHTML = `
+      <div class="daily-act-head"><span>🔥 今日活跃度</span><span>${act} / 100</span></div>
+      <div class="pity-bar-track"><div class="pity-bar-fill" style="width:${Math.min(100, act)}%"></div></div>
+      <div class="daily-chests-row">
+        ${DAILY_CHESTS.map(ch => {
+          const claimed = state.daily.claimedChests.includes(ch.id);
+          const ready = !claimed && act >= ch.needAct;
+          return `<button type="button" class="daily-chest-btn ${ready ? 'ready' : ''} ${claimed ? 'claimed' : ''}" data-chest="${ch.id}" ${ready ? '' : 'disabled'}>
+            <span>${ch.icon} ${ch.label}</span>
+            <span style="font-size:9.5px;color:${claimed ? '#4ade80' : '#fde047'}">${claimed ? '已领取' : ch.rewardText}</span>
+          </button>`;
+        }).join('')}
+      </div>
+    `;
+    actBox.querySelectorAll('[data-chest]').forEach(btn => {
+      btn.addEventListener('click', () => claimDailyChest(btn.dataset.chest));
+    });
+  }
+
+  const taskList = document.getElementById('daily-task-list');
+  if (taskList) {
+    taskList.innerHTML = DAILY_TASKS.map(t => {
+      const cur = Math.min(t.target, state.daily.stats[t.statKey] || 0);
+      const claimed = state.daily.claimedTasks.includes(t.id);
+      const ready = !claimed && cur >= t.target;
+      return `
+        <div class="daily-task-row">
+          <div class="dt-left">
+            <div class="dt-title">${t.icon} ${t.text}</div>
+            <div class="dt-sub">进度 ${cur} / ${t.target} · 奖励 ${t.rewardText} + ${t.act}活跃</div>
+          </div>
+          <button type="button" class="card-btn ${ready ? 'lvlup' : 'shard-info'}" data-task="${t.id}" ${ready ? '' : 'disabled'}>
+            ${claimed ? '✅ 已领' : ready ? '🎁 领取' : `${cur}/${t.target}`}
+          </button>
+        </div>
+      `;
+    }).join('');
+    taskList.querySelectorAll('[data-task]').forEach(btn => {
+      btn.addEventListener('click', () => claimDailyTask(btn.dataset.task));
+    });
+  }
+}
+
+function openDailyModal(tab = 'signin') {
+  sound.playClick();
+  ensureDailyFresh();
+  const autoTab = tab === 'auto' ? (canClaimSignInToday() ? 'signin' : 'tasks') : tab;
+  document.querySelectorAll('#daily-subtabs .subtab-btn').forEach(b => b.classList.toggle('active', b.dataset.dsub === autoTab));
+  document.querySelectorAll('#daily-modal .daily-pane').forEach(p => p.classList.toggle('active', p.id === `dpane-${autoTab}`));
+  renderDailyModal();
+  document.getElementById('daily-modal').classList.remove('hidden');
+}
+
+// ================= ROGUELIKE TACTIC CARDS =================
+const TACTIC_MAP = Object.fromEntries(TACTIC_CARDS.map(c => [c.id, c]));
+
+function getTacticBonuses() {
+  const b = {
+    threeProb: 0, threeScore: 0, dunkScore: 0, dunkExtraStreak: 0,
+    hitDelta: 0, speedBonus: 0, hotScoreBonus: 0, aceSkill: 0, aceScore: 0,
+    clutchDur: 0, clutchChargeMult: 0, cashMult: 0, threeCash: 0,
+    keepStreak: 0, eliteScore: 0, teamPowerPct: 0,
+    staminaDrainMult: 0, staminaRecovMult: 0, buzzerBeater: false,
+    skillChance: 0, ruleBoost: 0,
+  };
+  for (const item of (state.activeTactics || [])) {
+    const card = TACTIC_MAP[item.id];
+    if (!card || !card.effect) continue;
+    const lv = item.level >= 2 ? 2 : 1;
+    const mult = lv >= 2 ? 1.8 : 1;
+    const e = card.effect;
+    if (e.threeProb) b.threeProb += e.threeProb * mult;
+    if (e.threeScore) b.threeScore += e.threeScore * mult;
+    if (e.dunkScore) b.dunkScore += e.dunkScore * mult;
+    if (e.dunkExtraStreak) b.dunkExtraStreak += e.dunkExtraStreak * lv;
+    if (e.hitDelta) b.hitDelta += e.hitDelta * (e.hitDelta > 0 ? mult : 1);
+    if (e.speedBonus) b.speedBonus += e.speedBonus * mult;
+    if (e.hotScoreBonus) b.hotScoreBonus += e.hotScoreBonus * mult;
+    if (e.aceSkill) b.aceSkill += e.aceSkill * mult;
+    if (e.aceScore) b.aceScore += e.aceScore * mult;
+    if (e.clutchDur) b.clutchDur += e.clutchDur * mult;
+    if (e.clutchChargeMult) b.clutchChargeMult += e.clutchChargeMult * mult;
+    if (e.cashMult) b.cashMult += e.cashMult * mult;
+    if (e.threeCash) b.threeCash += e.threeCash * mult;
+    if (e.keepStreak) b.keepStreak = Math.min(0.75, b.keepStreak + e.keepStreak * mult);
+    if (e.eliteScore) b.eliteScore += e.eliteScore * mult;
+    if (e.teamPowerPct) b.teamPowerPct += e.teamPowerPct * mult;
+    if (e.staminaDrainMult) b.staminaDrainMult = Math.max(-0.7, b.staminaDrainMult + e.staminaDrainMult * mult);
+    if (e.staminaRecovMult) b.staminaRecovMult += e.staminaRecovMult * mult;
+    if (e.buzzerBeater) b.buzzerBeater = true;
+    if (e.skillChance) b.skillChance += e.skillChance * mult;
+    if (e.ruleBoost) b.ruleBoost += e.ruleBoost * mult;
+  }
+  return b;
+}
+
+function rollTacticDraftPool() {
+  const owned = state.activeTactics || [];
+  const full = owned.length >= MAX_ACTIVE_TACTICS;
+  let candidates = TACTIC_CARDS.filter(c => {
+    const ex = owned.find(t => t.id === c.id);
+    if (ex && ex.level >= 2) return false;
+    if (full && !ex) return false;
+    return true;
+  });
+  if (candidates.length < 3) {
+    candidates = TACTIC_CARDS.filter(c => {
+      const ex = owned.find(t => t.id === c.id);
+      return !(ex && ex.level >= 2);
+    });
+  }
+  const pool = [...candidates];
+  const picked = [];
+  while (picked.length < 3 && pool.length > 0) {
+    const idx = Math.floor(Math.random() * pool.length);
+    picked.push(pool.splice(idx, 1)[0].id);
+  }
+  state.tacticDraftPool = picked;
+  state.tacticRerollUsed = false;
+}
+
+function pickTacticCard(cardId) {
+  if ((state.pendingTacticDrafts || 0) <= 0) return;
+  const card = TACTIC_MAP[cardId];
+  if (!card) return;
+  if (!state.activeTactics) state.activeTactics = [];
+  const ex = state.activeTactics.find(t => t.id === cardId);
+  let upgraded = false;
+  if (ex) {
+    ex.level = Math.min(2, (ex.level || 1) + 1);
+    upgraded = true;
+  } else if (state.activeTactics.length < MAX_ACTIVE_TACTICS) {
+    state.activeTactics.push({ id: cardId, level: 1 });
+  } else {
+    state.activeTactics.shift();
+    state.activeTactics.push({ id: cardId, level: 1 });
+  }
+  state.pendingTacticDrafts = Math.max(0, state.pendingTacticDrafts - 1);
+  state.tacticDraftPool = [];
+  state.tacticRerollUsed = false;
+  if (state.pendingTacticDrafts > 0) rollTacticDraftPool();
+
+  sound.playWin();
+  saveState();
+  renderTacticModal();
+  renderAllPanels();
+  showToast(upgraded ? `🌟 战术升级：【${card.name} Lv.2】效果大幅增强！` : `🃏 已装备战术：【${card.name}】！`);
+}
+
+function rerollTacticDraft() {
+  if ((state.pendingTacticDrafts || 0) <= 0 || state.tacticRerollUsed) return;
+  sound.playClick();
+  rollTacticDraftPool();
+  state.tacticRerollUsed = true;
+  saveState();
+  renderTacticModal();
+}
+
+function renderTacticModal() {
+  const pending = state.pendingTacticDrafts || 0;
+  const draftSec = document.getElementById('tactic-draft-section');
+  const titleEl = document.getElementById('tactic-modal-title');
+  if (titleEl) titleEl.textContent = pending > 0 ? `🃏 战术卡三选一（待选 ×${pending}）` : '🃏 局内战术板';
+
+  if (draftSec) {
+    if (pending > 0) {
+      if (!state.tacticDraftPool || state.tacticDraftPool.length === 0) rollTacticDraftPool();
+      draftSec.classList.remove('hidden');
+      const grid = document.getElementById('tactic-choices-grid');
+      if (grid) {
+        grid.innerHTML = state.tacticDraftPool.map(id => {
+          const c = TACTIC_MAP[id];
+          if (!c) return '';
+          const ex = (state.activeTactics || []).find(t => t.id === id);
+          return `
+            <button type="button" class="tactic-choice-card rar-${c.rarity}" data-tactic="${c.id}">
+              <div class="tc-icon">${c.icon}</div>
+              <div class="tc-body">
+                <div class="tc-head">
+                  <span class="tc-name">${c.name}</span>
+                  <span class="tc-tag ${ex ? 'lv-up' : ''}">${ex ? '⬆️ 升至 Lv.2' : c.tag}</span>
+                </div>
+                <div class="tc-desc">${c.desc}</div>
+              </div>
+            </button>
+          `;
+        }).join('');
+        grid.querySelectorAll('[data-tactic]').forEach(btn => {
+          btn.addEventListener('click', () => pickTacticCard(btn.dataset.tactic));
+        });
+      }
+      const rerollBtn = document.getElementById('btn-reroll-tactic');
+      if (rerollBtn) {
+        rerollBtn.disabled = Boolean(state.tacticRerollUsed);
+        rerollBtn.textContent = state.tacticRerollUsed ? '🎲 本次已刷新' : '🎲 免费刷新一次';
+      }
+    } else {
+      draftSec.classList.add('hidden');
+    }
+  }
+
+  const owned = state.activeTactics || [];
+  const deckTitle = document.getElementById('tactic-deck-title');
+  if (deckTitle) deckTitle.textContent = `已激活战术（${owned.length}/${MAX_ACTIVE_TACTICS}）`;
+  const deckList = document.getElementById('tactic-deck-list');
+  if (deckList) {
+    if (owned.length === 0) {
+      deckList.innerHTML = `<div class="tactic-empty">暂未激活战术卡 · 每通关 3 关可三选一强化打法！</div>`;
+    } else {
+      deckList.innerHTML = owned.map(item => {
+        const c = TACTIC_MAP[item.id];
+        if (!c) return '';
+        return `
+          <div class="tactic-deck-item rar-${c.rarity}">
+            <span style="font-size:18px">${c.icon}</span>
+            <div style="flex:1;min-width:0">
+              <div style="font-weight:900;color:#f8fafc">${c.name} <span class="tc-tag ${item.level >= 2 ? 'lv-up' : ''}">Lv.${item.level || 1}</span></div>
+              <div style="font-size:10px;color:#94a3b8">${c.desc}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+}
+
+function openTacticModal() {
+  sound.playClick();
+  renderTacticModal();
+  document.getElementById('tactic-modal').classList.remove('hidden');
+}
+
+// ================= STAMINA & AUTO-ROTATION =================
+function getPlayerStamina(playerId) {
+  if (!state.stamina) state.stamina = {};
+  const v = state.stamina[playerId];
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 100;
+}
+
+function setPlayerStamina(playerId, val) {
+  if (!state.stamina) state.stamina = {};
+  state.stamina[playerId] = Math.max(0, Math.min(100, val));
+}
+
+function getStaminaModifiers(stamina) {
+  if (stamina >= 50) return { status: 'ok', hitDelta: 0, scoreMult: 1.0, label: '充沛' };
+  if (stamina >= 20) return { status: 'warn', hitDelta: -0.06, scoreMult: 0.90, label: '疲惫' };
+  return { status: 'low', hitDelta: -0.14, scoreMult: 0.78, label: '透支' };
+}
+
+function tryAutoRotatePosition(pos, forceFreshReturn = false) {
+  if (!state.autoRotate || state.lockedPositions?.[pos]) return false;
+  const curId = state.lineup[pos];
+  const curStam = getPlayerStamina(curId);
+  const curPower = getPlayerStats(curId, true).power;
+  const bench = Object.keys(state.roster)
+    .filter(id => id !== curId && PLAYER_MAP[id]?.pos === pos)
+    .map(id => ({ id, stamina: getPlayerStamina(id), power: getPlayerStats(id, true).power }));
+  if (bench.length === 0) return false;
+
+  if (!forceFreshReturn && curStam < 25) {
+    const fresh = bench.filter(b => b.stamina >= 68).sort((a, b) => b.power - a.power);
+    if (fresh.length > 0) {
+      state.lineup[pos] = fresh[0].id;
+      const np = PLAYER_MAP[fresh[0].id];
+      spawnPopup(HOOP_X, HOOP_Y + 42, `🔄 轮换 ${np.name}↑`, '#38bdf8');
+      renderStartingFiveStrip();
+      renderRosterList();
+      return true;
+    }
+  } else if (forceFreshReturn) {
+    const strongerRested = bench
+      .filter(b => b.stamina >= 85 && b.power > curPower * 1.02)
+      .sort((a, b) => b.power - a.power);
+    if (strongerRested.length > 0 && curStam < 85) {
+      state.lineup[pos] = strongerRested[0].id;
+      const np = PLAYER_MAP[strongerRested[0].id];
+      spawnPopup(HOOP_X, HOOP_Y + 42, `🔄 主力回归 ${np.name}`, '#4ade80');
+      renderStartingFiveStrip();
+      renderRosterList();
+      return true;
+    }
+  }
+  return false;
+}
+
+function tickBenchStaminaRecovery(dt) {
+  const tb = getTacticBonuses();
+  const rate = 4.5 * (1 + (tb.staminaRecovMult || 0));
+  const onCourt = new Set(Object.values(state.lineup));
+  for (const id of Object.keys(state.roster)) {
+    if (!onCourt.has(id)) {
+      const cur = getPlayerStamina(id);
+      if (cur < 100) setPlayerStamina(id, cur + rate * dt);
+    }
+  }
+  if (state.autoRotate) {
+    for (const pos of POSITIONS) {
+      tryAutoRotatePosition(pos, true);
+    }
+  }
+  // Lightweight live stamina bar update on starter strip (no DOM rebuild)
+  document.querySelectorAll('#starting-five-strip .mini-stamina-fill[data-pid]').forEach(el => {
+    const st = getPlayerStamina(el.dataset.pid);
+    const mod = getStaminaModifiers(st);
+    el.style.width = `${Math.round(st)}%`;
+    el.className = `mini-stamina-fill st-${mod.status}`;
+  });
+}
+
 function getTeamComputed() {
   let members = POSITIONS.map(pos => {
     const id = state.lineup[pos];
     return { id, player: PLAYER_MAP[id], owned: state.roster[id] || makeRosterEntry(), stats: getPlayerStats(id, true) };
   });
 
-  // Aggregate team-wide Gear ZONE auras (e.g., Dynasty ZONE +25% team power, Splash ZONE +6% team hit)
-  let teamPowerPct = 0, teamHit = 0, teamSkill = 0, gearDropBonus = 0, hasDynastyZone = false;
+  // Aggregate team-wide Gear ZONE auras + Roguelike Tactic team power
+  const tb = getTacticBonuses();
+  let teamPowerPct = tb.teamPowerPct || 0, teamHit = 0, teamSkill = 0, gearDropBonus = 0, hasDynastyZone = false;
   for (const m of members) {
     const pc = m.stats.pct || {};
     if (pc.teamPowerPct) teamPowerPct += pc.teamPowerPct;
@@ -705,6 +1228,7 @@ function fireNextPlayerShot() {
   const team = getTeamComputed();
   const cfg = getStageConfig(state.stage);
   const combo = getComboBonuses();
+  const tb = getTacticBonuses();
 
   const idx = shootout.nextShooterIdx % 5;
   shootout.nextShooterIdx = (shootout.nextShooterIdx + 1) % 5;
@@ -712,27 +1236,40 @@ function fireNextPlayerShot() {
   const actor = team.members[idx];
   const spot = SHOOTER_SPOTS[idx];
   const rules = actor.stats.rules || {};
-  const ruleBoost = actor.stats.pct?.ruleBoost || 0;
+  const ruleBoost = (actor.stats.pct?.ruleBoost || 0) + (tb.ruleBoost || 0);
+
+  // Stamina drain & fatigue modifier
+  const actorStamina = getPlayerStamina(actor.id);
+  const stMod = getStaminaModifiers(actorStamina);
+  const drain = Math.max(1.0, 3.0 * (1 + (tb.staminaDrainMult || 0)));
+  setPlayerStamina(actor.id, actorStamina - drain);
+  if (getPlayerStamina(actor.id) < 25) tryAutoRotatePosition(actor.player.pos, false);
+
+  const aceMember = [...team.members].sort((a, b) => b.eff.power - a.eff.power)[0];
+  const isAce = aceMember && aceMember.id === actor.id;
 
   shootout.playerJump[idx] = 1.0;
 
   let threeProb = actor.player.style === 'three' ? 0.78 : actor.player.style === 'dunk' ? 0.22 : 0.50;
   if (rules.force_three) threeProb = Math.max(threeProb, 0.85);
+  if (tb.threeProb) threeProb = Math.max(0.1, Math.min(0.95, threeProb + tb.threeProb));
   const shotType = Math.random() < threeProb ? 'three' : 'dunk';
 
-  // Smooth accuracy scaling for uncapped Power + strategic bonuses + Elite Boss modifier
+  // Smooth accuracy scaling for uncapped Power + strategic bonuses + Tactic + Stamina + Elite Boss modifier
   const pressure = Math.min(0.15, shootout.streak * 0.009);
   const powerAcc = Math.min(0.22, Math.log2(1 + actor.eff.power / 40) * 0.042);
   const bossHitDelta = cfg.isBoss && cfg.boss ? (cfg.boss.hitDelta || 0) : 0;
-  let hitChance = 0.64 + powerAcc + (combo.hitBonus || 0) + (team.teamHit || 0) + bossHitDelta - pressure;
+  let hitChance = 0.64 + powerAcc + (combo.hitBonus || 0) + (team.teamHit || 0) + (tb.hitDelta || 0) + stMod.hitDelta + bossHitDelta - pressure;
 
   const isClutch = shootout.clutchTimer > 0;
+  const isBuzzer = Boolean(tb.buzzerBeater && cfg.isBoss && shootout.timeLeft <= 8);
   const skill = actor.player.skill;
-  const skillFired = Boolean(skill && (isClutch || Math.random() < skill.trigger + combo.skillChance + (team.teamSkill || 0)));
+  const extraSkill = (tb.skillChance || 0) + (isAce ? (tb.aceSkill || 0) : 0);
+  const skillFired = Boolean(skill && (isClutch || isBuzzer || Math.random() < skill.trigger + combo.skillChance + (team.teamSkill || 0) + extraSkill));
   if (skillFired) hitChance += 0.35;
 
-  hitChance = Math.max(0.38, Math.min(0.97, hitChance));
-  let made = isClutch ? true : Math.random() < hitChance;
+  hitChance = Math.max(0.36, Math.min(0.97, hitChance));
+  let made = (isClutch || isBuzzer) ? true : Math.random() < hitChance;
   let putbackSaved = false;
 
   if (!made && rules.putback_save && Math.random() < rules.putback_save + ruleBoost) {
@@ -750,11 +1287,13 @@ function fireNextPlayerShot() {
 
       const rebirthCashMult = 1 + (state.rebirthCashBonus || 0);
       const codexCashPct = getCodexStats().cashPct || 0;
-      const baseCash = cfg.baseShotCash * (1 + combo.cash + codexCashPct) * rebirthCashMult;
+      const baseCash = cfg.baseShotCash * (1 + combo.cash + codexCashPct + (tb.cashMult || 0)) * rebirthCashMult;
 
       if (made) {
+        recordDailyStat('shotsMade', 1);
         let streakGain = 1;
         if (shotType === 'three' && rules.double_streak && Math.random() < rules.double_streak + ruleBoost) streakGain = 2;
+        if (shotType === 'dunk' && tb.dunkExtraStreak) streakGain += tb.dunkExtraStreak;
         if (skillFired && (actor.id === 'sg_klay' || actor.id === 'pg_magic')) streakGain = Math.max(streakGain, 2);
 
         shootout.streak += streakGain;
@@ -768,14 +1307,17 @@ function fireNextPlayerShot() {
           shootout.mambaZoneBonus = Math.round((shootout.mambaZoneBonus + 0.3) * 10) / 10;
         }
 
-        // Uncapped Power scoring curve + Strategic Gear & Bond bonuses
+        // Uncapped Power scoring curve + Strategic Gear, Bond, Tactic & Stamina modifiers
         const powerScale = 0.45 + Math.pow(actor.eff.power / 45, 0.85);
-        let pts = Math.max(2, Math.round((shotType === 'three' ? 3 : 2) * powerScale));
+        let pts = Math.max(2, Math.round((shotType === 'three' ? 3 : 2) * powerScale * stMod.scoreMult));
         if (skillFired || isClutch) pts = Math.round(pts * 1.45);
-        if (shotType === 'three' && combo.threeScoreBonus) pts = Math.round(pts * (1 + combo.threeScoreBonus));
-        if (shotType === 'dunk' && rules.dunk_boost) pts = Math.round(pts * (1 + rules.dunk_boost));
+        if (isAce && tb.aceScore) pts = Math.round(pts * (1 + tb.aceScore));
+        if (shotType === 'three' && (combo.threeScoreBonus || tb.threeScore)) pts = Math.round(pts * (1 + (combo.threeScoreBonus || 0) + (tb.threeScore || 0)));
+        if (shotType === 'dunk' && (rules.dunk_boost || tb.dunkScore)) pts = Math.round(pts * (1 + (rules.dunk_boost || 0) + (tb.dunkScore || 0)));
+        if (shootout.streak >= 6 && tb.hotScoreBonus) pts = Math.round(pts * (1 + tb.hotScoreBonus));
+        if (isBuzzer) pts = Math.round(pts * 1.50);
         if (cfg.isBoss) {
-          const eliteMult = 1 + (rules.elite_dmg || 0) + (actor.stats.pct?.eliteBonus || 0) + (combo.eliteBonus || 0);
+          const eliteMult = 1 + (rules.elite_dmg || 0) + (actor.stats.pct?.eliteBonus || 0) + (combo.eliteBonus || 0) + (tb.eliteScore || 0);
           pts = Math.round(pts * eliteMult);
           if (cfg.boss) {
             if (shotType === 'dunk' && cfg.boss.dunkMult && cfg.boss.dunkMult !== 1) pts = Math.round(pts * cfg.boss.dunkMult);
@@ -791,6 +1333,7 @@ function fireNextPlayerShot() {
           if (rules.force_three) mult *= 1 + rules.force_three * 0.65;
           if (actor.stats.pct?.threeCash) mult *= 1 + actor.stats.pct.threeCash;
           if (combo.threeCash) mult *= 1 + combo.threeCash;
+          if (tb.threeCash) mult *= 1 + tb.threeCash;
           if (actor.stats.pct?.zoneSplash && shootout.streak >= 6) mult *= 2.0;
         }
         if (skillFired) mult *= 1.35;
@@ -808,7 +1351,8 @@ function fireNextPlayerShot() {
         recordCash(earned);
         shootout.netSwish = 1.0;
         if (shootout.clutchTimer <= 0) {
-          shootout.clutchCharge = Math.min(100, shootout.clutchCharge + (shotType === 'three' || shotType === 'dunk' ? 10 : 8));
+          const baseCharge = shotType === 'three' || shotType === 'dunk' ? 10 : 8;
+          shootout.clutchCharge = Math.min(100, shootout.clutchCharge + baseCharge * (1 + (tb.clutchChargeMult || 0)));
         }
 
         if (shotType === 'dunk' || putbackSaved) { sound.playDunk(); shakeCourt(); spawnParticles(HOOP_X, HOOP_Y, '#fb923c', 12); }
@@ -835,6 +1379,7 @@ function fireNextPlayerShot() {
         let shieldSaved = false;
         if (shootout.brickShields > 0) { shootout.brickShields -= 1; shieldSaved = true; }
         else if (combo.keepStreakChance && Math.random() < combo.keepStreakChance) { shieldSaved = true; }
+        else if (tb.keepStreak && Math.random() < tb.keepStreak) { shieldSaved = true; }
         if (rules.brick_cash) {
           const bc = Math.round(baseCash * rules.brick_cash * 1.3);
           recordCash(bc);
@@ -864,14 +1409,27 @@ function fireNextPlayerShot() {
 
 function handleStageClear(cfg, team, combo) {
   sound.playWin();
-  recordCash(cfg.clearBonus);
+  const tb = getTacticBonuses();
+  const clearCash = Math.round(cfg.clearBonus * (1 + (tb.cashMult || 0)));
+  recordCash(clearCash);
+  recordDailyStat('stagesCleared', 1);
 
-  // Elite stage (every 10th) ALWAYS drops 1 random gear (C- ~ S)! Normal stages have 5% rare drop + bonuses.
+  // Elite stage (every 10th) ALWAYS drops 1 random gear (C- ~ S) & restores +40% starter stamina!
   const dropChance = BASE_GEAR_DROP_RATE + (team?.gearDropBonus || 0) + (combo?.gearDropBonus || 0);
   const dropped = cfg.isBoss ? true : Math.random() < dropChance;
   if (dropped) dropRareGearCard(cfg.stageNum, Boolean(team?.hasDynastyZone) || Boolean(cfg.boss?.gearQualityBoost), cfg.isBoss);
+  if (cfg.isBoss) {
+    for (const id of Object.values(state.lineup)) setPlayerStamina(id, getPlayerStamina(id) + 40);
+  }
 
   const waitingForElite = state.pendingEliteStage > 0 && state.stage === state.pendingEliteStage - 1;
+  let earnedTactic = false;
+  if (!waitingForElite && cfg.stageNum % 3 === 0) {
+    state.pendingTacticDrafts = (state.pendingTacticDrafts || 0) + 1;
+    earnedTactic = true;
+    spawnPopup(HOOP_X, HOOP_Y + 34, '🃏 获得战术卡三选一！', '#fde047');
+  }
+
   const banner = document.getElementById('stage-clear-banner');
   document.getElementById('scb-title').textContent = cfg.isBoss
     ? `👑 击败 ${cfg.boss?.name || `第${cfg.stageNum}精英关`}!`
@@ -879,18 +1437,16 @@ function handleStageClear(cfg, team, combo) {
     ? `💰 第 ${cfg.stageNum} 关挂机收益!`
     : `🎉 第 ${cfg.stageNum} 关通过!`;
   document.getElementById('scb-sub').textContent =
-    `+${formatMoney(cfg.clearBonus)}${dropped ? (cfg.isBoss ? ' · 🎁必掉随机护具!' : ' · 🌟掉落护具!') : ''}`;
+    `+${formatMoney(clearCash)}${dropped ? (cfg.isBoss ? ' · 🎁必掉护具!' : ' · 🌟掉护具!') : ''}${earnedTactic ? ' · 🃏战术三选一!' : ''}`;
   banner.classList.remove('hidden');
 
   if (cfg.isBoss) {
-    // Beat the Elite stage -> clear pending lock and advance!
     if (state.pendingEliteStage === state.stage) state.pendingEliteStage = 0;
     state.stage += 1;
   } else if (!waitingForElite) {
     state.stage += 1;
   }
   if (state.stage > (state.maxStage || 1)) state.maxStage = state.stage;
-  // If waitingForElite is true, stay farming the previous stage until user clicks "挑战精英关"!
   shootout.pausedTimer = 1.45;
   saveState();
   renderPackShop();
@@ -1094,13 +1650,17 @@ function mainLoop(now) {
       }
     }
     const clutchSpeedMult = shootout.clutchTimer > 0 ? 2.0 : 1.0;
-    const speedMult = (1 + (getComboBonuses().speedBonus || 0)) * clutchSpeedMult;
+    const speedMult = (1 + (getComboBonuses().speedBonus || 0) + (getTacticBonuses().speedBonus || 0)) * clutchSpeedMult;
     shootout.shotCooldown += rawDt * state.speed * speedMult;
     if (shootout.shotCooldown >= shootout.shotInterval) { shootout.shotCooldown = 0; fireNextPlayerShot(); }
   }
 
   uiAccum += rawDt;
-  if (uiAccum >= 0.25) { uiAccum -= 0.25; updateShootoutHUD(); }
+  if (uiAccum >= 0.25) {
+    uiAccum -= 0.25;
+    tickBenchStaminaRecovery(0.25 * state.speed);
+    updateShootoutHUD();
+  }
 
   drawShootoutCanvas(rawDt);
   requestAnimationFrame(mainLoop);
@@ -1392,6 +1952,7 @@ function forgeGearAffix(gear, ownerId = null) {
   }
 
   state.cash -= cost;
+  recordDailyStat('crafts', 1);
   const rolled = rollForgedAffix(gm.hasAffix ? gear.seriesId : null, GEAR_DIRECT_FORGE_RATE);
   if (rolled) {
     gear.seriesId = rolled;
@@ -1498,8 +2059,14 @@ function openPackModal(packId) {
 
   const mult = state.packMult;
   const totalCost = getPackTotalCost(pack, mult);
-  if (state.cash < totalCost) { showToast('💵 钞票不足'); return; }
-  state.cash -= totalCost;
+  const useTickets = (state.freeTickets || 0) >= mult;
+  if (useTickets) {
+    state.freeTickets -= mult;
+  } else {
+    if (state.cash < totalCost) { showToast('💵 钞票不足'); return; }
+    state.cash -= totalCost;
+  }
+  recordDailyStat('pulls', mult);
 
   sound.playClick();
   const pulled = [];
@@ -1649,9 +2216,12 @@ function flipRevealCard(idx, cardEl) {
     document.getElementById('btn-close-pack').classList.remove('hidden');
     const againBtn = document.getElementById('btn-open-again');
     const cost = getPackTotalCost(activePackSession.pack, activePackSession.mult);
-    const canAgain = state.cash >= cost;
+    const hasTickets = (state.freeTickets || 0) >= activePackSession.mult;
+    const canAgain = hasTickets || state.cash >= cost;
     if (canAgain) {
-      againBtn.textContent = `🎴 再抽 ${formatMoney(cost)}`;
+      againBtn.textContent = hasTickets
+        ? `🎟️ 免费再抽 (余${state.freeTickets}券)`
+        : `🎴 再抽 ${formatMoney(cost)}`;
       againBtn.classList.remove('hidden');
     }
     renderAllPanels();
@@ -1704,6 +2274,7 @@ function advancePlayer(playerId) {
   if (state.dupCards[playerId] <= 0) delete state.dupCards[playerId];
   state.roster[playerId].tier = adv.nextTier;
   state.stats.ssSynthesized = (state.stats.ssSynthesized || 0) + 1;
+  recordDailyStat('crafts', 1);
 
   const newPwr = getPlayerStats(playerId, true).power;
   saveState();
@@ -1729,6 +2300,7 @@ function advanceAllPlayers() {
       if (state.dupCards[id] <= 0) delete state.dupCards[id];
       state.roster[id].tier = adv.nextTier;
       state.stats.ssSynthesized = (state.stats.ssSynthesized || 0) + 1;
+  recordDailyStat('crafts', 1);
       const newPwr = getPlayerStats(id, true).power;
       count += 1;
       progressed = true;
@@ -1945,6 +2517,7 @@ function confirmSynthesizePlayers() {
     state.dupCards[result.id] = (state.dupCards[result.id] || 0) + 1;
   }
   state.stats.playerSynthesized = (state.stats.playerSynthesized || 0) + 1;
+  recordDailyStat('crafts', 1);
 
   saveState();
   renderAllPanels();
@@ -2010,6 +2583,7 @@ function synthesizeAllPlayers() {
         state.dupCards[result.id] = (state.dupCards[result.id] || 0) + 1;
       }
       state.stats.playerSynthesized = (state.stats.playerSynthesized || 0) + 1;
+  recordDailyStat('crafts', 1);
       count += 1;
 
       if (!best || nextG.rank > best.nextG.rank) {
@@ -2171,6 +2745,7 @@ function confirmSynthesizeGear() {
   const card = { uid: nextUid(), seriesId, slotId, tier: nextTier };
   state.gearBag.push(card);
   state.stats.gearSynthesized = (state.stats.gearSynthesized || 0) + 1;
+  recordDailyStat('crafts', 1);
 
   const gm = getGearDisplayMeta(card);
   saveState();
@@ -2208,6 +2783,7 @@ function synthesizeAllGear() {
       const card = { uid: nextUid(), seriesId, slotId, tier: nextTier };
       state.gearBag.push(card);
       state.stats.gearSynthesized = (state.stats.gearSynthesized || 0) + 1;
+  recordDailyStat('crafts', 1);
       count += 1;
 
       const gm = getGearDisplayMeta(card);
@@ -2403,25 +2979,80 @@ function updateMissionBar() {
   const m = MISSIONS[state.missionIdx];
   const bar = document.getElementById('mission-bar');
   const btn = document.getElementById('btn-claim-mission');
-  if (!m) {
-    if (bar) bar.classList.add('hidden');
+  const txt = document.getElementById('mission-text');
+  if (!bar || !btn || !txt) return;
+
+  if (m) {
+    activeGoalAction = null;
+    bar.classList.remove('hidden', 'goal-mode');
+    const ready = m.check(state, getMissionHelpers());
+    txt.textContent = `🎯 ${m.text}`;
+    btn.disabled = !ready;
+    btn.classList.toggle('ready', ready);
+    btn.textContent = ready ? `🎁 领 ${m.rewardText}` : m.rewardText;
     return;
   }
-  if (bar) bar.classList.remove('hidden');
-  const ready = m.check(state, getMissionHelpers());
-  document.getElementById('mission-text').textContent = `🎯 ${m.text}`;
-  btn.disabled = !ready;
-  btn.classList.toggle('ready', ready);
-  btn.textContent = ready ? `🎁 领 ${m.rewardText}` : m.rewardText;
+
+  // All tutorial missions completed -> Smart Next-Goal Tracker!
+  bar.classList.remove('hidden');
+  bar.classList.add('goal-mode');
+  if ((state.pendingTacticDrafts || 0) > 0) {
+    txt.textContent = `🃏 有 ${state.pendingTacticDrafts} 次战术卡三选一待选！强化本轮流派`;
+    btn.textContent = '🃏 去选卡';
+    btn.disabled = false;
+    btn.classList.add('ready');
+    activeGoalAction = () => openTacticModal();
+  } else if (hasAnyDailyRewardReady()) {
+    txt.textContent = `📅 今日签到 / 每日任务有福利可领取！`;
+    btn.textContent = '🎁 去领取';
+    btn.disabled = false;
+    btn.classList.add('ready');
+    activeGoalAction = () => openDailyModal('auto');
+  } else if (state.stage >= 11 && (state.rebirthCount || 0) === 0) {
+    txt.textContent = `👑 已解锁王朝转生！永久提升全队能力与钞票收益`;
+    btn.textContent = '👑 去转生';
+    btn.disabled = false;
+    btn.classList.add('ready');
+    activeGoalAction = () => switchTab('settings');
+  } else {
+    const nextElite = Math.ceil((state.stage + 1) / 10) * 10;
+    const distElite = Math.max(1, nextElite - state.stage);
+    const pityLeft = Math.max(1, PITY_THRESHOLD - (state.pityCounter || 0));
+    const codex = getCodexStats();
+    const codexHint = codex.nextMilestone
+      ? ` · 图鉴差 ${codex.nextMilestone.count - codex.count} 人解锁${codex.nextMilestone.label}`
+      : '';
+    txt.textContent = `🎯 距第${nextElite}精英关差 ${distElite} 关 · 保底差 ${pityLeft} 抽${codexHint}`;
+    btn.textContent = '🎴 抽卡';
+    btn.disabled = false;
+    btn.classList.remove('ready');
+    activeGoalAction = () => switchTab('packs');
+  }
 }
 
 function triggerOfflineModal(sec) {
+  ensureDailyFresh();
   const cfg = getStageConfig(state.stage);
   const rebirthCashMult = 1 + (state.rebirthCashBonus || 0);
   const codexCashMult = 1 + (getCodexStats().cashPct || 0);
-  pendingOfflineCash = Math.round(sec * cfg.baseShotCash * codexCashMult * rebirthCashMult * 0.35);
+  pendingOfflineCash = Math.round(sec * cfg.baseShotCash * codexCashMult * rebirthCashMult * 0.45);
+  pendingOfflineGear = sec >= 900 ? Math.min(3, Math.floor(sec / 7200) + 1) : 0;
+  pendingOfflineTickets = sec >= 3600 ? Math.min(3, Math.floor(sec / 7200) + 1) : 0;
+
   document.getElementById('offline-summary').textContent = `离线 ${Math.max(1, Math.round(sec / 60))} 分钟`;
   document.getElementById('offline-cash').textContent = `+ ${formatMoney(pendingOfflineCash)}`;
+  const extrasEl = document.getElementById('offline-extras');
+  if (extrasEl) {
+    const chips = [];
+    if (pendingOfflineGear > 0) chips.push(`<span class="offline-extra-chip">🛡️ 额外护具 ×${pendingOfflineGear}</span>`);
+    if (pendingOfflineTickets > 0) chips.push(`<span class="offline-extra-chip">🎟️ 免费抽卡券 ×${pendingOfflineTickets}</span>`);
+    extrasEl.innerHTML = chips.join('');
+  }
+  const dblBtn = document.getElementById('btn-claim-offline-double');
+  if (dblBtn) {
+    const canDbl = state.daily.offlineDoubleDate !== getTodayKey();
+    dblBtn.classList.toggle('hidden', !canDbl);
+  }
   document.getElementById('offline-modal').classList.remove('hidden');
 }
 
@@ -2514,6 +3145,14 @@ function updateShootoutHUD() {
 
   document.getElementById('income-rate').textContent = `+${formatMoney(getIncomePerSec())}/s`;
   document.getElementById('hoop-shield-row').textContent = shootout.brickShields > 0 ? '🛡️'.repeat(shootout.brickShields) : '';
+
+  const tacBtn = document.getElementById('btn-tactic-draft');
+  if (tacBtn) {
+    const pend = state.pendingTacticDrafts || 0;
+    const cnt = (state.activeTactics || []).length;
+    tacBtn.classList.toggle('draft-ready', pend > 0);
+    tacBtn.textContent = pend > 0 ? `🃏 战术三选一 (${pend})` : `🃏 战术 ${cnt}/${MAX_ACTIVE_TACTICS}`;
+  }
 }
 
 function refreshRosterUpgradeButtons() {
@@ -2534,9 +3173,21 @@ function updateHUD() {
   document.getElementById('hud-power').textContent = formatPower(team.power);
   document.getElementById('gear-cnt-pill').textContent = state.gearBag.length;
 
+  const dailyBtn = document.getElementById('btn-daily-hub');
+  if (dailyBtn) dailyBtn.classList.toggle('has-reward', hasAnyDailyRewardReady());
+
+  const rotBtn = document.getElementById('btn-auto-rotate');
+  if (rotBtn) {
+    rotBtn.classList.toggle('rotate-on', Boolean(state.autoRotate));
+    rotBtn.classList.toggle('rotate-off', !state.autoRotate);
+    rotBtn.textContent = state.autoRotate ? '🔄轮换:开' : '🔄轮换:关';
+  }
+
   document.querySelectorAll('.buy-pack-btn').forEach(btn => {
     const cost = Number(btn.dataset.cost);
-    btn.disabled = btn.dataset.locked === '1' || state.cash < cost;
+    const needTickets = Number(btn.dataset.mult) || 1;
+    const hasTix = (state.freeTickets || 0) >= needTickets;
+    btn.disabled = btn.dataset.locked === '1' || (!hasTix && state.cash < cost);
   });
 
   refreshRosterUpgradeButtons();
@@ -2561,12 +3212,15 @@ function renderStartingFiveStrip() {
           <path d="M37 59 L43 59 L45 73 L35 73 Z" fill="rgba(253,224,71,0.35)"/>
         </svg>`
       : '';
+    const stam = getPlayerStamina(m.id);
+    const stMod = getStaminaModifiers(stam);
     div.innerHTML = `
       ${lockBgSvg}
       <span class="mini-pos">${pos}</span>
       <button type="button" class="mini-lock-btn ${isLocked ? 'locked' : ''}" title="${isLocked ? '点击解锁该位置' : '点击锁定该位置'}">${isLocked ? '🔒' : '🔓'}</button>
       ${renderFramedPlayer(m.player, { gradeId: m.stats.gradeObj.id, zone: Boolean(m.stats.zoneSeries), lv: m.owned.level })}
       <div class="mini-ovr">⚡${formatPower(m.eff.power)}</div>
+      <div class="mini-stamina-track" title="体力 ${Math.round(stam)}% (${stMod.label})"><div class="mini-stamina-fill st-${stMod.status}" data-pid="${m.id}" style="width:${Math.round(stam)}%"></div></div>
     `;
 
     const lockBtn = div.querySelector('.mini-lock-btn');
@@ -2605,15 +3259,20 @@ function renderStartingFiveStrip() {
 
 function activateClutchTime() {
   if (shootout.clutchCharge < 100 || shootout.clutchTimer > 0) return;
+  const tb = getTacticBonuses();
+  const dur = Math.round((5.0 + (tb.clutchDur || 0)) * 10) / 10;
   shootout.clutchCharge = 0;
-  shootout.clutchTimer = 5.0;
+  shootout.clutchTimer = dur;
+  recordDailyStat('clutchUsed', 1);
+  for (const id of Object.values(state.lineup)) setPlayerStamina(id, getPlayerStamina(id) + 30);
   sound.playSSExplosion();
   shakeCourt();
   spawnParticles(HOOP_X, HOOP_Y + 20, '#fbbf24', 24);
   spawnParticles(HOOP_X, HOOP_Y + 20, '#f97316', 18);
-  spawnPopup(HOOP_X, HOOP_Y + 34, '🔥 关键时刻 · 5秒必中爆发！', '#fde047');
+  spawnPopup(HOOP_X, HOOP_Y + 34, `🔥 关键时刻 · ${dur}秒必中爆发！`, '#fde047');
   updateShootoutHUD();
-  showToast('🔥 关键时刻开启！5 秒内 100% 必中 · 攻速翻倍 · 全员爆发！');
+  updateHUD();
+  showToast(`🔥 关键时刻开启！${dur} 秒内 100% 必中 · 攻速翻倍 · 全员回体 +30%！`);
 }
 
 function requestEquipPlayer(newId) {
@@ -2711,6 +3370,8 @@ function renderRosterList() {
       gearPill = `<span class="gear-mini-pill">🛡️配装</span>`;
     }
 
+    const stam = Math.round(getPlayerStamina(id));
+    const stMod = getStaminaModifiers(stam);
     const card = document.createElement('div');
     card.className = `roster-card ${isEquipped ? 'equipped' : ''}`;
     card.innerHTML = `
@@ -2719,6 +3380,7 @@ function renderRosterList() {
         <div class="roster-name" style="color:${stats.gradeObj.color}">${player.name}<span class="lv-inline">Lv.${owned.level}</span></div>
         <div class="roster-sub-row">
           <span class="ovr-chip">⚡${formatPower(stats.power)}</span>
+          <span class="roster-stamina-pill st-${stMod.status}">🔋${stam}%</span>
           ${gearPill}
         </div>
       </div>
@@ -2901,10 +3563,19 @@ function renderPackShop() {
   const pityPct = Math.min(100, (pityCur / PITY_THRESHOLD) * 100);
   const scout = getScoutLevelInfo();
 
+  const tix = state.freeTickets || 0;
+  if (tix > 0) {
+    const tb = document.createElement('div');
+    tb.className = 'ticket-banner';
+    tb.innerHTML = `<span>🎟️ 免费抽卡券</span><span>可用 ${tix} 张（优先抵扣）</span>`;
+    grid.appendChild(tb);
+  }
+
   PACKS.forEach(pack => {
     const locked = state.stage < pack.unlockStage;
     const totalCost = getPackTotalCost(pack, mult);
-    const canAfford = state.cash >= totalCost;
+    const useTix = tix >= mult;
+    const canAfford = useTix || state.cash >= totalCost;
 
     const card = document.createElement('div');
     card.className = `pack-card ${locked ? 'locked' : ''}`;
@@ -2929,8 +3600,8 @@ function renderPackShop() {
         </div>
         <div class="pity-bar-track"><div class="pity-bar-fill" style="width:${pityPct}%"></div></div>
       </div>
-      <button class="buy-pack-btn" data-cost="${totalCost}" data-locked="${locked ? 1 : 0}" ${locked || !canAfford ? 'disabled' : ''}>
-        ${locked ? `🔒 第${pack.unlockStage}关` : `${mult === 10 ? '📦 十连抽(10张) ' : '✨ 单包抽(1张) '}${formatMoney(totalCost)}`}
+      <button class="buy-pack-btn" data-cost="${totalCost}" data-mult="${mult}" data-locked="${locked ? 1 : 0}" ${locked || !canAfford ? 'disabled' : ''}>
+        ${locked ? `🔒 第${pack.unlockStage}关` : useTix ? `🎟️ 免费${mult === 10 ? '十连(10券)' : '单包(1券)'}` : `${mult === 10 ? '📦 十连抽(10张) ' : '✨ 单包抽(1张) '}${formatMoney(totalCost)}`}
       </button>
     `;
     card.querySelector('.buy-pack-btn').addEventListener('click', () => openPackModal(pack.id));
@@ -3266,6 +3937,11 @@ function performRebirth() {
   state.stage = 1;
   state.pendingEliteStage = 0;
   state.cash = 180;
+  state.activeTactics = [];
+  state.pendingTacticDrafts = 0;
+  state.tacticDraftPool = [];
+  state.tacticRerollUsed = false;
+  state.stamina = {};
   for (const entry of Object.values(state.roster)) {
     entry.level = 1;
   }
@@ -3785,12 +4461,56 @@ function bindEvents() {
   const rbBtn = document.getElementById('btn-rebirth');
   if (rbBtn) rbBtn.addEventListener('click', () => performRebirth());
 
-  document.getElementById('btn-claim-mission').addEventListener('click', () => {
+  document.getElementById('btn-claim-mission').addEventListener('click', e => {
+    e.stopPropagation();
     const m = MISSIONS[state.missionIdx];
-    if (!m || !m.check(state, getMissionHelpers())) return;
+    if (!m) {
+      if (typeof activeGoalAction === 'function') activeGoalAction();
+      return;
+    }
+    if (!m.check(state, getMissionHelpers())) return;
     state.cash += m.rewardCash || 0;
     state.missionIdx += 1; sound.playWin(); saveState(); renderAllPanels();
     showToast(`🎁 领取 ${m.rewardText}`);
+  });
+  const missionBarEl = document.getElementById('mission-bar');
+  if (missionBarEl) missionBarEl.addEventListener('click', () => {
+    if (!MISSIONS[state.missionIdx] && typeof activeGoalAction === 'function') activeGoalAction();
+  });
+
+  // v2.8.0 Daily Hub, Tactic Draft & Auto-Rotation Events
+  const dailyHubBtn = document.getElementById('btn-daily-hub');
+  if (dailyHubBtn) dailyHubBtn.addEventListener('click', () => openDailyModal('auto'));
+  const closeDailyBtn = document.getElementById('btn-close-daily');
+  if (closeDailyBtn) closeDailyBtn.addEventListener('click', () => { sound.playClick(); document.getElementById('daily-modal').classList.add('hidden'); });
+  const dailyModalEl = document.getElementById('daily-modal');
+  if (dailyModalEl) dailyModalEl.addEventListener('click', e => { if (e.target.id === 'daily-modal') dailyModalEl.classList.add('hidden'); });
+  document.querySelectorAll('#daily-subtabs .subtab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sound.playClick();
+      document.querySelectorAll('#daily-subtabs .subtab-btn').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('#daily-modal .daily-pane').forEach(p => p.classList.toggle('active', p.id === `dpane-${btn.dataset.dsub}`));
+    });
+  });
+  const doSignBtn = document.getElementById('btn-do-signin');
+  if (doSignBtn) doSignBtn.addEventListener('click', () => claimDailySignIn());
+
+  const tacticPillBtn = document.getElementById('btn-tactic-draft');
+  if (tacticPillBtn) tacticPillBtn.addEventListener('click', () => openTacticModal());
+  const closeTacticBtn = document.getElementById('btn-close-tactic');
+  if (closeTacticBtn) closeTacticBtn.addEventListener('click', () => { sound.playClick(); document.getElementById('tactic-modal').classList.add('hidden'); });
+  const tacticModalEl = document.getElementById('tactic-modal');
+  if (tacticModalEl) tacticModalEl.addEventListener('click', e => { if (e.target.id === 'tactic-modal') tacticModalEl.classList.add('hidden'); });
+  const rerollTacBtn = document.getElementById('btn-reroll-tactic');
+  if (rerollTacBtn) rerollTacBtn.addEventListener('click', () => rerollTacticDraft());
+
+  const autoRotBtn = document.getElementById('btn-auto-rotate');
+  if (autoRotBtn) autoRotBtn.addEventListener('click', () => {
+    state.autoRotate = !state.autoRotate;
+    sound.playClick();
+    saveState();
+    updateHUD();
+    showToast(state.autoRotate ? '🔄 已开启自动轮换：体力低时自动派替补上场' : '⏸️ 已关闭自动轮换：将保持当前首发');
   });
 
   // Close SS cinema modal
@@ -3847,11 +4567,30 @@ function bindEvents() {
     activeBossSession = null;
   });
 
-  document.getElementById('btn-claim-offline').addEventListener('click', () => {
-    state.cash += pendingOfflineCash; pendingOfflineCash = 0;
+  const finishOfflineClaim = (mult = 1) => {
+    const cashGain = Math.round(pendingOfflineCash * mult);
+    const gearGain = pendingOfflineGear;
+    const tixGain = pendingOfflineTickets;
+    state.cash += cashGain;
+    if (tixGain > 0) state.freeTickets = (state.freeTickets || 0) + tixGain;
+    for (let i = 0; i < gearGain; i++) dropRareGearCard(state.stage, false, false);
+    if (mult > 1) {
+      ensureDailyFresh();
+      state.daily.offlineDoubleDate = getTodayKey();
+    }
+    pendingOfflineCash = 0;
+    pendingOfflineGear = 0;
+    pendingOfflineTickets = 0;
     sound.playWin();
-    document.getElementById('offline-modal').classList.add('hidden'); saveState(); renderAllPanels();
-  });
+    document.getElementById('offline-modal').classList.add('hidden');
+    saveState();
+    renderAllPanels();
+    const extraTxt = `${gearGain ? ` + ${gearGain}护具` : ''}${tixGain ? ` + ${tixGain}抽卡券` : ''}`;
+    showToast(`${mult > 1 ? '✨ 双倍领取！' : '💵 领取离线收益：'}+${formatMoney(cashGain)}${extraTxt}`);
+  };
+  document.getElementById('btn-claim-offline').addEventListener('click', () => finishOfflineClaim(1));
+  const dblOffBtn = document.getElementById('btn-claim-offline-double');
+  if (dblOffBtn) dblOffBtn.addEventListener('click', () => finishOfflineClaim(2));
 }
 
 function checkIncomingFriendChallenge() {

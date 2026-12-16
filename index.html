@@ -21,6 +21,7 @@
         <div class="res-chip power"><span>⚡</span><b id="hud-power">0</b></div>
       </div>
       <div class="hud-mini-btns">
+        <button class="mini-icon-btn daily-btn" id="btn-daily-hub" title="7天签到与每日任务">📅</button>
         <button class="mini-icon-btn poster-btn" id="btn-poster" title="生成五虎战绩海报">📸</button>
         <button class="mini-icon-btn share-btn" id="btn-share" title="约战好友">📤</button>
         <button class="mini-icon-btn" id="btn-speed" title="倍速">1x</button>
@@ -42,6 +43,7 @@
       <div class="shootout-stage" id="hoop-stage">
         <canvas id="hoop-canvas" width="420" height="162"></canvas>
         <div class="elite-boss-strip hidden" id="elite-boss-strip"></div>
+        <button class="tactic-court-pill" id="btn-tactic-draft" type="button" title="局内肉鸽战术卡">🃏 战术 0/6</button>
         <div class="court-corner-bl" id="heat-badge">🏀 x1.0</div>
         <button class="clutch-btn" id="btn-clutch" type="button" disabled>
           <span class="clutch-fill" id="clutch-fill"></span>
@@ -72,6 +74,7 @@
           <div class="toolbar-left">
             <button class="action-pill-btn" id="btn-auto-lineup">⚡一键上阵</button>
             <button class="action-pill-btn gold" id="btn-upgrade-all">⬆️一键升级</button>
+            <button class="action-pill-btn rotate-on" id="btn-auto-rotate" title="首发体力低于25%自动换替补上场">🔄轮换:开</button>
             <button class="pos-filter-badge hidden" id="pos-filter-badge">🔍 PG ✕</button>
           </div>
           <div class="mult-toggle" id="mult-toggle">
@@ -412,9 +415,13 @@
         <p id="offline-summary">离线 10 分钟</p>
         <div class="offline-reward-box">
           <div class="offline-cash" id="offline-cash">+ $0</div>
+          <div class="offline-extras" id="offline-extras"></div>
           <div class="offline-meta" id="offline-meta">收益已累计</div>
         </div>
-        <button class="big-btn primary" id="btn-claim-offline">💵 收下</button>
+        <div class="offline-actions">
+          <button class="big-btn primary" id="btn-claim-offline-double">✨ 今日免费双倍</button>
+          <button class="big-btn secondary" id="btn-claim-offline">💵 普通收下</button>
+        </div>
       </div>
     </div>
 
@@ -457,6 +464,51 @@
           <button class="big-btn primary" id="btn-inherit-yes">🔄 免费继承等级并上阵</button>
           <button class="big-btn secondary" id="btn-inherit-no">🏀 直接上阵（保留原等级）</button>
           <button class="big-btn secondary" id="btn-inherit-cancel" style="opacity:0.75">取消</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 10: 7-Day Sign-In & Daily Tasks Hub -->
+    <div class="modal-backdrop hidden" id="daily-modal">
+      <div class="detail-sheet daily-sheet">
+        <div class="detail-head">
+          <span class="sec-title">📅 每日福利与任务</span>
+          <button class="mini-icon-btn" id="btn-close-daily">✕</button>
+        </div>
+        <div class="subtab-bar two-cols" id="daily-subtabs">
+          <button class="subtab-btn active" data-dsub="signin">🎁 7天签到</button>
+          <button class="subtab-btn" data-dsub="tasks">📋 每日任务</button>
+        </div>
+        <div class="daily-pane active" id="dpane-signin">
+          <div class="daily-sub-note" id="signin-streak-note">连续登录 7 天必得 S 级超巨！</div>
+          <div class="signin-grid" id="signin-grid"></div>
+          <button class="big-btn primary" id="btn-do-signin">🎁 立即领取今日签到</button>
+        </div>
+        <div class="daily-pane" id="dpane-tasks">
+          <div class="daily-act-box" id="daily-act-box"></div>
+          <div class="daily-task-list" id="daily-task-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 11: Roguelike Tactic Card 3-Pick-1 Draft & Active Deck -->
+    <div class="modal-backdrop hidden" id="tactic-modal">
+      <div class="detail-sheet tactic-sheet">
+        <div class="detail-head">
+          <span class="sec-title" id="tactic-modal-title">🃏 局内战术板</span>
+          <button class="mini-icon-btn" id="btn-close-tactic">✕</button>
+        </div>
+        <div class="tactic-draft-section hidden" id="tactic-draft-section">
+          <div class="tactic-draft-hint" id="tactic-draft-hint">三选一强化本轮王朝打法（重复选中可升至 Lv.2 效果翻倍！）</div>
+          <div class="tactic-choices-grid" id="tactic-choices-grid"></div>
+          <button class="big-btn secondary tactic-reroll-btn" id="btn-reroll-tactic">🎲 免费刷新一次</button>
+        </div>
+        <div class="tactic-deck-section">
+          <div class="tactic-deck-head">
+            <span id="tactic-deck-title">已激活战术（0/6）</span>
+            <span class="tactic-deck-sub">每通关 3 关获 1 次三选一</span>
+          </div>
+          <div class="tactic-deck-list" id="tactic-deck-list"></div>
         </div>
       </div>
     </div>
