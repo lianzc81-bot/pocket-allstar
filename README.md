@@ -6,7 +6,7 @@
 
 [![Online Demo](https://img.shields.io/badge/立即开玩-Cloudflare_Pages-f97316?style=for-the-badge&logo=cloudflare&logoColor=white)](https://legend-pack-league.pages.dev)
 [![Android APK](https://img.shields.io/badge/Android_APK-下载安装包-22c55e?style=for-the-badge&logo=android&logoColor=white)](https://github.com/lianzc81-bot/pocket-allstar/releases/latest)
-[![Version](https://img.shields.io/badge/Version-v3.0.4-3b82f6?style=for-the-badge)](./version.json)
+[![Version](https://img.shields.io/badge/Version-v3.0.5-3b82f6?style=for-the-badge)](./version.json)
 [![Players](https://img.shields.io/badge/全明星图鉴-100_位球星-10b981?style=for-the-badge)](./球员名单.md)
 
 [🎮 在线试玩](https://legend-pack-league.pages.dev) · [📱 安卓 APK 下载](https://github.com/lianzc81-bot/pocket-allstar/releases/latest) · [📸 截图预览](#-游戏截图预览) · [📋 100人球员名单](./球员名单.md) · [✨ 核心玩法](#-核心玩法)
@@ -170,6 +170,9 @@ python -m http.server 8080
 ---
 
 ## 📝 近期更新日志
+
+### `v3.0.5`
+- **🎨 球场与试衣间光效自然融合**：新增球馆顶灯柔和暗角，所有篮筐热手光、SSR 闪光、詹姆斯统帅光环与套装能量光均改为 `screen` 滤色聚光渐变，彻底消除生硬矩形和贴片感
 
 ### `v3.0.4`
 - **🏀 球场实时穿戴 10 部位护具**：场上 5 名动态球员实时呈现所穿戴的发带、护目镜、内衬、护臂、护肘、护腕、护腰、护腿、护膝与战靴

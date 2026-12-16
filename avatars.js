@@ -543,19 +543,27 @@ export function renderFullBodyGearSVG(player, gearObj = {}, zoneSeries = null, s
          <path d="M154 116 Q134 84 118 104 Q136 126 154 116 Z" fill="#fb923c" opacity="0.45"/>`
       : `<polygon points="90,26 146,58 146,166 90,198 34,166 34,58" fill="none" stroke="${auraCol}" stroke-width="2.2" stroke-dasharray="10 6" opacity="0.55"/>`;
 
+    const gId = `fbGlow_${sid}_${setCount}`;
     auraLayer = `
-      <!-- Vertical Energy Pillar -->
-      <rect x="44" y="10" width="92" height="205" rx="46" fill="${auraCol}" opacity="${beamOpacity}"/>
+      <defs>
+        <radialGradient id="${gId}" cx="50%" cy="48%" r="50%">
+          <stop offset="0%" stop-color="${auraCol}" stop-opacity="${isUltimate ? 0.36 : isSix ? 0.25 : 0.17}"/>
+          <stop offset="60%" stop-color="${auraCol}" stop-opacity="${isUltimate ? 0.12 : 0.06}"/>
+          <stop offset="100%" stop-color="${auraCol}" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <!-- Soft Blended Radial Spotlight (no hard box edges) -->
+      <ellipse cx="90" cy="116" rx="82" ry="102" fill="url(#${gId})"/>
       <!-- Rotating Outer Halo Ring -->
       <g class="fb-aura-spin">
-        <circle cx="90" cy="116" r="${isUltimate ? 78 : 68}" fill="none" stroke="${auraCol}" stroke-width="${isUltimate ? 3.5 : 2.5}" stroke-dasharray="14 8" opacity="0.8"/>
-        ${isSix ? `<circle cx="90" cy="116" r="56" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-dasharray="6 10" opacity="0.55"/>` : ''}
+        <circle cx="90" cy="116" r="${isUltimate ? 76 : 66}" fill="none" stroke="${auraCol}" stroke-width="${isUltimate ? 2.8 : 2}" stroke-dasharray="14 9" opacity="0.65"/>
+        ${isSix ? `<circle cx="90" cy="116" r="54" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-dasharray="6 10" opacity="0.4"/>` : ''}
       </g>
       ${themeSparks}
       <!-- Ground Energy Magic Circle -->
-      <ellipse cx="90" cy="212" rx="62" ry="13" fill="${auraCol}" opacity="0.22"/>
-      <ellipse cx="90" cy="212" rx="58" ry="12" fill="none" stroke="${auraCol}" stroke-width="3" stroke-dasharray="10 5" opacity="0.92"/>
-      ${isUltimate ? `<ellipse cx="90" cy="212" rx="70" ry="16" fill="none" stroke="#fef08a" stroke-width="2" stroke-dasharray="5 5" opacity="0.85"/>` : ''}
+      <ellipse cx="90" cy="212" rx="60" ry="12" fill="${auraCol}" opacity="0.16"/>
+      <ellipse cx="90" cy="212" rx="56" ry="11" fill="none" stroke="${auraCol}" stroke-width="2.4" stroke-dasharray="10 5" opacity="0.82"/>
+      ${isUltimate ? `<ellipse cx="90" cy="212" rx="68" ry="15" fill="none" stroke="#fef08a" stroke-width="1.8" stroke-dasharray="5 5" opacity="0.72"/>` : ''}
       ${isUltimate ? `<text x="90" y="229" text-anchor="middle" fill="#fef08a" font-size="10" font-weight="900">👑 ${zoneSeries.name} · 终极神装</text>` : ''}
     `;
   }

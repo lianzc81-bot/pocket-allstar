@@ -41,11 +41,10 @@ import { renderGearSVG } from './gearArt.js';
 import { sound } from './audio.js';
 
 const SAVE_KEY = 'legend_pack_league_v6_199_rare';
-const APP_VERSION = '3.0.4';
-const APP_BUILD = 2026121624;
+const APP_VERSION = '3.0.5';
+const APP_BUILD = 2026121625;
 const FALLBACK_CHANGELOG = [
-  '🏀 场上 5 名动态球员实时穿戴全部 10 件护具：发带、护目镜、压缩内衬、护臂、护肘、护腕、护腰带、紧身护腿、护膝、战靴在球场上一目了然！',
-  '⚡ 四大套装激活特效全面升级：🐍曼巴金黑电弧法阵 / 💦水花冰蓝波纹光球 / 🛡️铁血绯红能量盾阵 / ⚡飞人烈焰光翼，场上与全身试衣间同步绽放！',
+  '🎨 优化球场与试衣间光效融合度：改用柔和滤色（screen）聚光渐变替代生硬光圈与矩形边框，光效与木地板自然融为一体！',
 ];
 
 let pendingUpdateInfo = null;
@@ -1937,39 +1936,52 @@ function drawShootoutCanvas(dt) {
   hctx.beginPath(); hctx.arc(HOOP_X, 80, 32, 0, Math.PI); hctx.stroke();
   hctx.beginPath(); hctx.arc(HOOP_X, 32, 134, 0.14 * Math.PI, 0.86 * Math.PI); hctx.stroke();
 
+  // Natural arena overhead spotlight & subtle hardwood vignette
+  const spotGrad = hctx.createRadialGradient(HOOP_X, 66, 24, HOOP_X, 86, 250);
+  spotGrad.addColorStop(0, 'rgba(255, 244, 214, 0.11)');
+  spotGrad.addColorStop(0.65, 'rgba(0, 0, 0, 0)');
+  spotGrad.addColorStop(1, 'rgba(9, 12, 24, 0.24)');
+  hctx.fillStyle = spotGrad;
+  hctx.fillRect(0, 0, W, H);
+
   const time = performance.now() / 1000;
 
-  // LeBron 5s Command Aura golden court ring
+  // Soft blended screen-mode arena lighting (LeBron aura, SSR flash, hot-hand glow)
+  hctx.save();
+  hctx.globalCompositeOperation = 'screen';
+
   if (shootout.lebronAuraTimer > 0) {
-    const pulse = 0.55 + Math.sin(time * 9) * 0.25;
-    hctx.save();
-    hctx.strokeStyle = `rgba(253, 224, 71, ${pulse})`;
-    hctx.lineWidth = 3;
-    hctx.strokeRect(12, 10, W - 24, H - 18);
-    hctx.restore();
+    const pulse = 0.22 + Math.sin(time * 7) * 0.08;
+    const lg = hctx.createRadialGradient(HOOP_X, 82, 30, HOOP_X, 82, 210);
+    lg.addColorStop(0, `rgba(253, 224, 71, ${pulse})`);
+    lg.addColorStop(1, 'rgba(253, 224, 71, 0)');
+    hctx.fillStyle = lg;
+    hctx.fillRect(0, 0, W, H);
   }
 
-  // SSR Score Flash rainbow hoop halo
   if (shootout.ssrFlash > 0) {
     shootout.ssrFlash = Math.max(0, shootout.ssrFlash - dt * 2.4);
-    const rg = hctx.createRadialGradient(HOOP_X, HOOP_Y, 4, HOOP_X, HOOP_Y, 78);
-    rg.addColorStop(0, `rgba(244, 114, 182, ${shootout.ssrFlash * 0.65})`);
-    rg.addColorStop(0.5, `rgba(250, 204, 21, ${shootout.ssrFlash * 0.4})`);
+    const rg = hctx.createRadialGradient(HOOP_X, HOOP_Y, 4, HOOP_X, HOOP_Y, 72);
+    rg.addColorStop(0, `rgba(250, 204, 21, ${shootout.ssrFlash * 0.35})`);
+    rg.addColorStop(0.55, `rgba(244, 114, 182, ${shootout.ssrFlash * 0.18})`);
     rg.addColorStop(1, 'rgba(0,0,0,0)');
     hctx.fillStyle = rg;
-    hctx.beginPath(); hctx.arc(HOOP_X, HOOP_Y, 78, 0, Math.PI * 2); hctx.fill();
+    hctx.beginPath(); hctx.arc(HOOP_X, HOOP_Y, 72, 0, Math.PI * 2); hctx.fill();
   }
 
-  // Hot-hand hoop glow
   if (shootout.streak >= 3) {
     const tier = getHotTier(shootout.streak);
-    const pulse = 0.72 + Math.sin(time * 9) * 0.25;
-    const g = hctx.createRadialGradient(HOOP_X, HOOP_Y, 6, HOOP_X, HOOP_Y, 56);
-    g.addColorStop(0, tier.color); g.addColorStop(1, 'rgba(0,0,0,0)');
-    hctx.globalAlpha = 0.42 * pulse; hctx.fillStyle = g;
-    hctx.beginPath(); hctx.arc(HOOP_X, HOOP_Y, 56, 0, Math.PI * 2); hctx.fill();
+    const pulse = 0.72 + Math.sin(time * 7) * 0.22;
+    const g = hctx.createRadialGradient(HOOP_X, HOOP_Y, 4, HOOP_X, HOOP_Y, 52);
+    g.addColorStop(0, tier.color);
+    g.addColorStop(0.55, tier.color);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    hctx.globalAlpha = 0.22 * pulse;
+    hctx.fillStyle = g;
+    hctx.beginPath(); hctx.arc(HOOP_X, HOOP_Y, 52, 0, Math.PI * 2); hctx.fill();
     hctx.globalAlpha = 1;
   }
+  hctx.restore();
 
   // Backboard & Rim with Dunk Flex recoil
   const flexY = Math.sin(shootout.rimFlex * Math.PI * 3) * shootout.rimFlex * 3.5;
@@ -2172,72 +2184,76 @@ function drawMiniShooter(x, y, groundY, player, gradeTier = 'c', time = 0, pose 
   hctx.fillStyle = 'rgba(0,0,0,0.32)';
   hctx.beginPath(); hctx.ellipse(x, groundY + 12, 13, 4.2, 0, 0, Math.PI * 2); hctx.fill();
 
-  // === FLASHY SET ENERGY AURA ON COURT (2 / 4 / 6 / 10 PIECES) ===
+  // === SOFT COURT-BLENDED SET ENERGY AURA (screen blend, zero harsh boxes) ===
   if (setSeries && setCount >= 2) {
     const sc = setSeries.color || '#fbbf24';
     const sid = setSeries.id;
-    const pulse = 0.65 + Math.sin(time * 7) * 0.3;
+    const pulse = 0.65 + Math.sin(time * 6) * 0.28;
     hctx.save();
-    // Pulsing outer set aura ring on floor
+    hctx.globalCompositeOperation = 'screen';
+
+    // Soft radial floor reflection under player
+    const fg = hctx.createRadialGradient(x, groundY + 11, 2, x, groundY + 11, setCount >= 6 ? 24 : 19);
+    fg.addColorStop(0, sc);
+    fg.addColorStop(1, 'rgba(0,0,0,0)');
+    hctx.globalAlpha = (setCount >= 6 ? 0.30 : 0.20) * pulse;
+    hctx.fillStyle = fg;
+    hctx.beginPath(); hctx.ellipse(x, groundY + 11, setCount >= 6 ? 24 : 19, 8.5, 0, 0, Math.PI * 2); hctx.fill();
+
+    // Subtle crisp floor ring
+    hctx.globalAlpha = setCount >= 6 ? 0.68 : 0.48;
     hctx.strokeStyle = sc;
-    hctx.shadowColor = sc;
-    hctx.shadowBlur = setCount >= 6 ? 12 : 7;
-    hctx.lineWidth = setCount >= 6 ? 2.6 : 1.9;
+    hctx.lineWidth = setCount >= 6 ? 2.0 : 1.5;
     hctx.setLineDash(setCount >= 4 ? [5, 3] : [3, 3]);
     hctx.beginPath();
-    hctx.ellipse(x, groundY + 12, 20 + (setCount >= 6 ? 2.5 : 0), 8.2, 0, time * 2, time * 2 + Math.PI * 2);
+    hctx.ellipse(x, groundY + 12, 19.5, 7.6, 0, time * 1.8, time * 1.8 + Math.PI * 2);
     hctx.stroke();
     hctx.setLineDash([]);
 
-    // 4+ piece signature floating aura effects around the player!
+    // 4+ piece signature floating aura effects (softly blended)
     if (setCount >= 4) {
+      hctx.globalAlpha = 0.8;
       if (sid === 'mamba') {
-        // Spinning golden Mamba energy arcs
         for (let k = 0; k < 2; k++) {
-          const ang = time * 4.5 + k * Math.PI;
-          const ox = x + Math.cos(ang) * 14;
-          const oy = y - 2 + Math.sin(ang) * 10;
+          const ang = time * 4.2 + k * Math.PI;
           hctx.fillStyle = '#fde047';
-          hctx.beginPath(); hctx.arc(ox, oy, 2.2, 0, Math.PI * 2); hctx.fill();
+          hctx.beginPath(); hctx.arc(x + Math.cos(ang) * 14, y - 2 + Math.sin(ang) * 9, 2.0, 0, Math.PI * 2); hctx.fill();
         }
       } else if (sid === 'splash') {
-        // Orbiting cyan water droplets + ripple
-        const rWave = 14 + ((time * 18) % 10);
-        hctx.globalAlpha = Math.max(0, 1 - (rWave - 14) / 10) * 0.65;
-        hctx.beginPath(); hctx.ellipse(x, groundY + 12, rWave, rWave * 0.38, 0, 0, Math.PI * 2); hctx.stroke();
-        hctx.globalAlpha = 1;
-        const ang = time * 4.2;
+        const rWave = 14 + ((time * 16) % 9);
+        hctx.globalAlpha = Math.max(0, 1 - (rWave - 14) / 9) * 0.45;
+        hctx.beginPath(); hctx.ellipse(x, groundY + 12, rWave, rWave * 0.36, 0, 0, Math.PI * 2); hctx.stroke();
+        hctx.globalAlpha = 0.8;
+        const ang = time * 4.0;
         hctx.fillStyle = '#7dd3fc';
-        hctx.beginPath(); hctx.arc(x + Math.cos(ang) * 13, y - 4 + Math.sin(ang) * 7, 2.2, 0, Math.PI * 2); hctx.fill();
+        hctx.beginPath(); hctx.arc(x + Math.cos(ang) * 13, y - 4 + Math.sin(ang) * 7, 2.0, 0, Math.PI * 2); hctx.fill();
       } else if (sid === 'air') {
-        // Fiery wing trails behind shoulders
-        hctx.fillStyle = `rgba(251, 146, 60, ${0.42 * pulse})`;
-        hctx.beginPath(); hctx.moveTo(x - 8, y - 2); hctx.lineTo(x - 19, y - 9); hctx.lineTo(x - 14, y + 3); hctx.closePath(); hctx.fill();
-        hctx.beginPath(); hctx.moveTo(x + 8, y - 2); hctx.lineTo(x + 19, y - 9); hctx.lineTo(x + 14, y + 3); hctx.closePath(); hctx.fill();
+        hctx.globalAlpha = 0.32 * pulse;
+        hctx.fillStyle = '#fb923c';
+        hctx.beginPath(); hctx.moveTo(x - 8, y - 2); hctx.lineTo(x - 18, y - 8); hctx.lineTo(x - 13, y + 3); hctx.closePath(); hctx.fill();
+        hctx.beginPath(); hctx.moveTo(x + 8, y - 2); hctx.lineTo(x + 18, y - 8); hctx.lineTo(x + 13, y + 3); hctx.closePath(); hctx.fill();
       } else {
-        // Dynasty hexagonal shield energy ring
-        hctx.strokeStyle = `rgba(244, 114, 182, ${0.65 * pulse})`;
-        hctx.lineWidth = 1.6;
+        hctx.globalAlpha = 0.45 * pulse;
+        hctx.strokeStyle = '#f472b6';
+        hctx.lineWidth = 1.4;
         hctx.beginPath();
         for (let s = 0; s < 6; s++) {
-          const a = time * 1.4 + (s * Math.PI) / 3;
-          const hx = x + Math.cos(a) * 15;
-          const hy = y - 2 + Math.sin(a) * 14;
+          const a = time * 1.3 + (s * Math.PI) / 3;
+          const hx = x + Math.cos(a) * 14;
+          const hy = y - 2 + Math.sin(a) * 13;
           if (s === 0) hctx.moveTo(hx, hy); else hctx.lineTo(hx, hy);
         }
         hctx.closePath(); hctx.stroke();
       }
     }
-    // 10-piece Ultimate Full-Set vertical light pillar
+    // 10-piece soft radial halo (no rectangular fillRect!)
     if (setCount >= 10) {
-      const grad = hctx.createLinearGradient(x, y - 26, x, groundY + 12);
-      grad.addColorStop(0, 'rgba(255,255,255,0)');
-      grad.addColorStop(0.5, sc);
-      grad.addColorStop(1, 'rgba(255,255,255,0)');
-      hctx.globalAlpha = 0.25 * pulse;
-      hctx.fillStyle = grad;
-      hctx.fillRect(x - 13, y - 24, 26, 38);
-      hctx.globalAlpha = 1;
+      const ug = hctx.createRadialGradient(x, y - 4, 2, x, y - 4, 24);
+      ug.addColorStop(0, sc);
+      ug.addColorStop(1, 'rgba(0,0,0,0)');
+      hctx.globalAlpha = 0.24 * pulse;
+      hctx.fillStyle = ug;
+      hctx.beginPath(); hctx.arc(x, y - 4, 24, 0, Math.PI * 2); hctx.fill();
     }
     hctx.restore();
   }

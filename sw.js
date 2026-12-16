@@ -1,5 +1,5 @@
 // Service Worker for 口袋全明星 (Network-first for version.json & HTML/JS, clean cache purge on update)
-const CACHE_NAME = 'pocket-allstar-v3.0.4';
+const CACHE_NAME = 'pocket-allstar-v3.0.5';
 const CORE_ASSETS = [
   './',
   './index.html',
