@@ -9,7 +9,7 @@
 [![Tech](https://img.shields.io/badge/Vanilla_JS-ES_Modules-facc15?style=for-the-badge&logo=javascript&logoColor=111)](./game.js)
 [![Players](https://img.shields.io/badge/全明星图鉴-100_位球星-10b981?style=for-the-badge)](./球员名单.md)
 
-[🎮 在线试玩](https://legend-pack-league.pages.dev) · [📋 100人球员名单](./球员名单.md) · [✨ 核心玩法](#-核心玩法) · [🚀 本地运行](#-本地运行)
+[🎮 在线试玩](https://legend-pack-league.pages.dev) · [📸 截图预览](#-游戏截图预览) · [📋 100人球员名单](./球员名单.md) · [✨ 核心玩法](#-核心玩法) · [🚀 本地运行](#-本地运行)
 
 </div>
 
@@ -20,6 +20,42 @@
 **《口袋全明星》** 采用纯原生 HTML / CSS / JavaScript + SVG 矢量立绘 + Web Audio 合成音效打造，无需构建工具、打开即玩，完美适配**手机竖屏、平板分屏与桌面横屏**。
 
 你将化身球队经理，从 100 位风格鲜明的原创、现役与传奇球星中组建最强五虎（PG / SG / SF / PF / C），在球场上自动投篮连击印钞、挑战每 10 关一遇的 **20 秒限时 NBA 主题 Boss**，通过**抽卡进阶、装备词条打造、图鉴羁绊与王朝转生**不断突破战力极限！
+
+---
+
+## 📸 游戏截图预览
+
+### 📱 手机竖屏实机画面
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="./screenshots/home.png" alt="球场挂机与首发阵容" width="245" />
+      <br />
+      <sub><b>🏀 球场挂机 & 首发五虎阵容</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="./screenshots/gacha.png" alt="5x2 十连抽卡展示" width="245" />
+      <br />
+      <sub><b>🎴 对称 5×2 十连抽卡翻牌</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="./screenshots/forge.png" alt="护具升阶与传奇词条打造" width="245" />
+      <br />
+      <sub><b>🔨 护具升阶 & 三大词条打造</b></sub>
+    </td>
+  </tr>
+</table>
+</div>
+
+### 💻 平板 / 桌面横屏自适应布局
+
+<div align="center">
+  <img src="./screenshots/landscape.png" alt="平板横屏自适应布局与百星图鉴" width="760" />
+  <br />
+  <sub><b>📖 左侧实时球场挂机 · 右侧 100 位全明星永久图鉴与里程碑</b></sub>
+</div>
 
 ---
 
@@ -93,7 +129,8 @@ pocket-allstar/
 ├── manifest.json    # PWA 应用清单
 ├── sw.js            # Service Worker 离线缓存与更新机制
 ├── version.json     # 在线热更新版本号与更新日志配置
-└── 球员名单.md       # 100位全明星完整档案表（原创 / 现役 / 历史）
+├── 球员名单.md       # 100位全明星完整档案表（原创 / 现役 / 历史）
+└── screenshots/     # README 实机游戏截图预览
 ```
 
 ---
