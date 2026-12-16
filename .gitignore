@@ -1,0 +1,12 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/
+
+# Cloudflare / Node
+.wrangler/
+node_modules/
+*.log

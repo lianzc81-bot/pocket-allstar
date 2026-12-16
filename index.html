@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="NBA卡通风竖屏放置卡牌：5人半场投篮闯关、C-~SS评价体系、三合一合成SS、稀世护具掉落！" />
+  <meta property="og:title" content="🏀 口袋全明星 · NBA卡通放置卡牌" />
+  <meta property="og:description" content="5人半场投篮20秒闯关，三合一合成SS超巨，掉落稀世魔改护具！" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏀</text></svg>" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0b1020" />
+  <title>口袋全明星</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="phone-shell" id="app">
+    <!-- 1. Top Resource Bar -->
+    <header class="mobile-hud">
+      <div class="hud-resources">
+        <div class="res-chip cash"><span>💵</span><b id="hud-cash">$180</b></div>
+        <div class="res-chip power"><span>⚡</span><b id="hud-power">0</b></div>
+      </div>
+      <div class="hud-mini-btns">
+        <button class="mini-icon-btn poster-btn" id="btn-poster" title="生成五虎战绩海报">📸</button>
+        <button class="mini-icon-btn share-btn" id="btn-share" title="约战好友">📤</button>
+        <button class="mini-icon-btn" id="btn-speed" title="倍速">1x</button>
+      </div>
+    </header>
+
+    <!-- 2. HALF-COURT 5-PLAYER SINGLE-HOOP SHOOTOUT (20s Stage Countdown) -->
+    <section class="shootout-zone" id="shootout-zone">
+      <div class="shootout-hud-top">
+        <span class="stage-pill" id="stage-pill">第 1 关</span>
+        <div class="score-goal-track">
+          <div class="score-goal-fill" id="score-goal-fill" style="width: 0%"></div>
+          <span class="score-goal-txt" id="score-goal-txt">🏀 0 / 24 分</span>
+        </div>
+        <span class="timer-pill" id="timer-pill">⏱️ 20s</span>
+        <button class="elite-retry-btn hidden" id="btn-challenge-elite">⚔️ 挑战精英关</button>
+      </div>
+
+      <div class="shootout-stage" id="hoop-stage">
+        <canvas id="hoop-canvas" width="420" height="162"></canvas>
+        <div class="elite-boss-strip hidden" id="elite-boss-strip"></div>
+        <div class="court-corner-bl" id="heat-badge">🏀 x1.0</div>
+        <button class="clutch-btn" id="btn-clutch" type="button" disabled>
+          <span class="clutch-fill" id="clutch-fill"></span>
+          <span class="clutch-label" id="clutch-label">🔥 关键时刻 0%</span>
+        </button>
+        <div class="court-corner-br" id="income-rate">+$0/s</div>
+        <div class="hoop-shield-row" id="hoop-shield-row"></div>
+        <div class="stage-clear-banner hidden" id="stage-clear-banner">
+          <div class="scb-title" id="scb-title">🎉 过关!</div>
+          <div class="scb-sub" id="scb-sub">+$200</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Slim Mission Strip -->
+    <div class="mission-bar" id="mission-bar">
+      <span class="mission-text" id="mission-text">🎯 撕 1 包球星卡</span>
+      <button class="mission-claim-btn" id="btn-claim-mission" disabled>$180</button>
+    </div>
+
+    <!-- 4. Bottom Scrollable Workspace (ONLY 3 MAIN TABS: 阵容 / 抽卡 / 合成) -->
+    <main class="bottom-workspace">
+      <!-- TAB 1: 阵容 -->
+      <div class="tab-content active" id="tab-lineup">
+        <div class="starting-five-strip" id="starting-five-strip"></div>
+
+        <div class="toolbar-row">
+          <div class="toolbar-left">
+            <button class="action-pill-btn" id="btn-auto-lineup">⚡一键上阵</button>
+            <button class="action-pill-btn gold" id="btn-upgrade-all">⬆️一键升级</button>
+            <button class="pos-filter-badge hidden" id="pos-filter-badge">🔍 PG ✕</button>
+          </div>
+          <div class="mult-toggle" id="mult-toggle">
+            <button class="mult-btn active" data-mult="1">×1</button>
+            <button class="mult-btn" data-mult="5">×5</button>
+            <button class="mult-btn" data-mult="max">MAX</button>
+          </div>
+        </div>
+
+        <div class="roster-list" id="roster-list"></div>
+      </div>
+
+      <!-- TAB 2: 抽卡 -->
+      <div class="tab-content" id="tab-packs">
+        <div class="toolbar-row">
+          <span class="sec-title">🎴 全明星抽卡池</span>
+          <div class="mult-toggle" id="pack-mult-toggle">
+            <button class="mult-btn active" data-pmult="1">单包 $120</button>
+            <button class="mult-btn" data-pmult="10">十连 $1000</button>
+          </div>
+        </div>
+        <div class="pack-grid single-pool" id="pack-grid"></div>
+      </div>
+
+      <!-- TAB 3: 合成 (Sub-pills: 球员进阶 / 球员合成 / 护具合成) -->
+      <div class="tab-content" id="tab-fusion">
+        <div class="subtab-bar" id="fusion-subtabs">
+          <button class="subtab-btn active" data-sub="ss">🌈 球员进阶</button>
+          <button class="subtab-btn" data-sub="psynth">⚡ 球员合成</button>
+          <button class="subtab-btn" data-sub="gear">🔨 护具打造 <span id="gear-cnt-pill">0</span></button>
+        </div>
+
+        <!-- Sub 1: Player Advancement -->
+        <div class="subtab-pane active" id="sub-ss">
+          <div class="toolbar-row">
+            <span class="sec-title">🌈 球员进阶</span>
+            <button class="action-pill-btn gold" id="btn-advance-all">🌈 一键进阶</button>
+          </div>
+          <div class="vault-list" id="ss-fusion-list"></div>
+        </div>
+
+        <!-- Sub 2: Dedicated Interactive 5-Slot Player Synthesis -->
+        <div class="subtab-pane" id="sub-psynth">
+          <div class="toolbar-row">
+            <span class="sec-title">⚡ 球员合成</span>
+            <div class="toolbar-btns">
+              <button class="action-pill-btn" id="btn-auto-pick-players">一键选中</button>
+              <button class="action-pill-btn" id="btn-clear-pick-players">清空</button>
+              <button class="action-pill-btn gold" id="btn-synth-all-players">🔥 一键合成</button>
+            </div>
+          </div>
+          <div class="synth-workbench" id="player-synth-bench">
+            <div class="synth-slots-grid" id="player-synth-slots"></div>
+            <div class="synth-confirm-bar">
+              <div class="synth-confirm-hint" id="player-synth-hint">选择 5 张同评价球员（不消耗已上阵球员）</div>
+              <button class="big-btn primary synth-go-btn" id="btn-confirm-synth-players" disabled>🔥 合成 (0/5)</button>
+            </div>
+          </div>
+          <div class="synth-pool-grid" id="player-synth-pool"></div>
+        </div>
+
+        <!-- Sub 3: Interactive 5-Slot Gear Forge + Affix Crafting Bag -->
+        <div class="subtab-pane" id="sub-gear">
+          <div class="toolbar-row">
+            <span class="sec-title">🔨 装备升阶打造</span>
+            <div class="toolbar-btns">
+              <button class="action-pill-btn" id="btn-auto-pick-gear">一键选中</button>
+              <button class="action-pill-btn" id="btn-clear-pick-gear">清空</button>
+              <button class="action-pill-btn gold" id="btn-synth-all-gear">🔥 一键打造</button>
+            </div>
+          </div>
+          <div class="synth-workbench" id="gear-synth-bench">
+            <div class="synth-slots-grid" id="gear-synth-slots"></div>
+            <div class="synth-confirm-bar">
+              <div class="synth-confirm-hint" id="gear-synth-hint">5件同评价打造高1阶，有几率出 水花/铁血/曼巴 词条</div>
+              <button class="big-btn primary synth-go-btn" id="btn-confirm-synth-gear" disabled>🔨 打造 (0/5)</button>
+            </div>
+          </div>
+
+          <div class="toolbar-row" style="margin-top:6px">
+            <span class="sec-title">🎒 护具背包</span>
+            <div class="series-pills" id="gear-series-strip"></div>
+          </div>
+          <div class="gear-cards-grid" id="gear-cards-grid"></div>
+        </div>
+      </div>
+
+      <!-- TAB 4: 图鉴 (羁绊特效 + 球员全图鉴) -->
+      <div class="tab-content" id="tab-codex">
+        <div class="subtab-bar two-cols" id="codex-subtabs">
+          <button class="subtab-btn active" data-csub="bonds">✨ 羁绊特效 <span id="bonds-active-pill">0/12</span></button>
+          <button class="subtab-btn" data-csub="gallery">📖 球员图鉴 <span id="codex-progress-pill">5/100</span></button>
+        </div>
+
+        <!-- Sub 1: Bonds & Synergies -->
+        <div class="subtab-pane active" id="csub-bonds">
+          <div class="bonds-list" id="bonds-list"></div>
+        </div>
+
+        <!-- Sub 2: Full Player Gallery -->
+        <div class="subtab-pane" id="csub-gallery">
+          <div class="codex-milestone-box" id="codex-milestone-box"></div>
+          <div class="toolbar-row">
+            <div class="era-filters" id="codex-era-filters">
+              <button class="filter-chip active" data-cera="ALL">全部</button>
+              <button class="filter-chip" data-cera="original">🌟原创</button>
+              <button class="filter-chip" data-cera="active">🏀现役</button>
+              <button class="filter-chip" data-cera="legend">🏛️历史</button>
+            </div>
+            <span class="badge-muted" id="codex-era-count">5 / 100</span>
+          </div>
+          <div class="collection-grid" id="codex-grid"></div>
+        </div>
+      </div>
+
+      <!-- TAB 5: 设置 (画面偏好与版本更新 / 王朝转生 / 福利兑换码) -->
+      <div class="tab-content" id="tab-settings">
+        <div class="settings-grid">
+          <!-- Card 1: Display & Audio Preferences + Version Changelog -->
+          <div class="settings-card pref-card">
+            <div class="sc-head">
+              <span class="sc-icon">🚀</span>
+              <div class="sc-head-text">
+                <div class="sc-title">偏好与版本 <span class="ver-chip" id="settings-ver-chip">v2.5.2</span></div>
+                <div class="sc-sub">音效、震屏开关与在线热更新</div>
+              </div>
+            </div>
+            <div class="pref-toggle-grid">
+              <div class="pref-toggle-row">
+                <span>🔊 音效</span>
+                <button class="card-btn lvlup" id="btn-sound">已开启</button>
+              </div>
+              <div class="pref-toggle-row">
+                <span>📳 震屏</span>
+                <button class="card-btn lvlup" id="btn-toggle-shake">已开启</button>
+              </div>
+            </div>
+            <button class="big-btn primary settings-full-btn" id="btn-check-update">🔄 检查更新 / 更新日志</button>
+          </div>
+
+          <!-- Card 2: Dynasty Rebirth (Prestige) -->
+          <div class="settings-card rebirth-card">
+            <div class="sc-head">
+              <span class="sc-icon">👑</span>
+              <div class="sc-head-text">
+                <div class="sc-title">王朝转生 <span class="rebirth-chip" id="rebirth-count-chip">第 0 世</span></div>
+                <div class="sc-sub">保留球员与护具 · 重置关卡与等级 · 享永久加成</div>
+              </div>
+            </div>
+            <div class="rebirth-stats-box" id="rebirth-current-stats">当前永久加成：⚡ 能力 +0% ｜ 💵 钞票 +0%</div>
+            <div class="rebirth-preview-box" id="rebirth-preview-box">需闯过第 10 关解锁首次转生</div>
+            <button class="big-btn rebirth-btn settings-full-btn" id="btn-rebirth" disabled>✨ 立即转生</button>
+          </div>
+
+          <!-- Card 3: Redeem Codes -->
+          <div class="settings-card redeem-card">
+            <div class="sc-head">
+              <span class="sc-icon">🎁</span>
+              <div class="sc-head-text">
+                <div class="sc-title">福利兑换码</div>
+                <div class="sc-sub">输入礼包码领取钞票或护具（输入 reset 可重置存档）</div>
+              </div>
+            </div>
+            <div class="redeem-row">
+              <input type="text" id="redeem-input" class="redeem-input" placeholder="输入兑换码（如 KDA666）" maxlength="24" />
+              <button class="card-btn lvlup redeem-btn" id="btn-redeem">兑换</button>
+            </div>
+            <div class="redeem-used" id="redeem-used"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 5. Premium 5-Tab Bottom Nav with Custom SVG Logos -->
+    <nav class="bottom-tab-nav five-tabs">
+      <button class="bnav-btn active" data-tab="lineup">
+        <span class="bnav-svg">
+          <svg viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="11" fill="url(#navBall)" stroke="#070a14" stroke-width="2"/><path d="M3 14h22M14 3v22M7 6.5c3.5 3.5 3.5 11.5 0 15M21 6.5c-3.5 3.5-3.5 11.5 0 15" stroke="#070a14" stroke-width="1.6"/><defs><linearGradient id="navBall" x1="4" y1="4" x2="24" y2="24"><stop stop-color="#fb923c"/><stop offset="1" stop-color="#c2410c"/></linearGradient></defs></svg>
+        </span>
+        <span class="bnav-label">阵容</span>
+      </button>
+      <button class="bnav-btn" data-tab="packs" id="nav-packs-btn">
+        <span class="bnav-svg">
+          <svg viewBox="0 0 28 28" fill="none"><rect x="5" y="3" width="18" height="22" rx="3" fill="url(#navPack)" stroke="#070a14" stroke-width="2"/><path d="M5 7h18M5 21h18" stroke="#fef08a" stroke-width="1.5" opacity=".8"/><path d="M14 9l1.6 3.4 3.7.5-2.7 2.5.7 3.6L14 17.2 10.7 19l.7-3.6-2.7-2.5 3.7-.5L14 9z" fill="#fef08a" stroke="#070a14" stroke-width="1.1"/><defs><linearGradient id="navPack" x1="5" y1="3" x2="23" y2="25"><stop stop-color="#3b82f6"/><stop offset=".5" stop-color="#9333ea"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs></svg>
+        </span>
+        <span class="bnav-label">抽卡</span>
+      </button>
+      <button class="bnav-btn" data-tab="fusion" id="nav-fusion-btn">
+        <span class="bnav-svg">
+          <svg viewBox="0 0 28 28" fill="none"><polygon points="14,2 25,14 14,26 3,14" fill="url(#navFus)" stroke="#070a14" stroke-width="2"/><circle cx="14" cy="14" r="4.5" fill="#fef08a" stroke="#070a14" stroke-width="1.5"/><defs><linearGradient id="navFus" x1="3" y1="2" x2="25" y2="26"><stop stop-color="#ec4899"/><stop offset=".5" stop-color="#8b5cf6"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs></svg>
+        </span>
+        <span class="bnav-label">合成</span>
+      </button>
+      <button class="bnav-btn" data-tab="codex" id="nav-codex-btn">
+        <span class="bnav-svg">
+          <svg viewBox="0 0 28 28" fill="none"><rect x="4" y="4" width="20" height="20" rx="3.5" fill="url(#navBook)" stroke="#070a14" stroke-width="2"/><path d="M9 4v20M13 10h7M13 15h6M13 20h4" stroke="#070a14" stroke-width="1.8" stroke-linecap="round"/><defs><linearGradient id="navBook" x1="4" y1="4" x2="24" y2="24"><stop stop-color="#fde047"/><stop offset="1" stop-color="#d97706"/></linearGradient></defs></svg>
+        </span>
+        <span class="bnav-label">图鉴</span>
+      </button>
+      <button class="bnav-btn" data-tab="settings" id="nav-settings-btn">
+        <span class="bnav-svg">
+          <svg viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="9.5" fill="url(#navSet)" stroke="#070a14" stroke-width="2" stroke-dasharray="4 2"/><circle cx="14" cy="14" r="4" fill="#0e1426" stroke="#fbbf24" stroke-width="1.8"/><defs><linearGradient id="navSet" x1="4" y1="4" x2="24" y2="24"><stop stop-color="#38bdf8"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient></defs></svg>
+        </span>
+        <span class="bnav-label">设置</span>
+      </button>
+    </nav>
+
+    <!-- MODAL 1: EPIC CINEMATIC SS SYNTHESIS ANIMATION -->
+    <div class="modal-backdrop hidden" id="ss-synth-modal">
+      <div class="ss-cinema" id="ss-cinema">
+        <canvas id="ss-fx-canvas" width="420" height="560"></canvas>
+        <div class="ss-flash-veil" id="ss-flash-veil"></div>
+
+        <!-- Phase 1: Dynamic 2-Card Twin Clash or 5-Card Pentagon Vortex -->
+        <div class="ss-vortex-stage mode-twin" id="ss-vortex-stage">
+          <div class="ss-vortex-ring"></div>
+          <div class="ss-vortex-ring r2"></div>
+          <div class="ss-orbiter orb-1" id="ss-orb-1"></div>
+          <div class="ss-orbiter orb-2" id="ss-orb-2"></div>
+          <div class="ss-orbiter orb-3 hidden" id="ss-orb-3"></div>
+          <div class="ss-orbiter orb-4 hidden" id="ss-orb-4"></div>
+          <div class="ss-orbiter orb-5 hidden" id="ss-orb-5"></div>
+          <div class="ss-charge-txt" id="ss-charge-txt">⚡ 双卡聚能 · 超越极限 ⚡</div>
+        </div>
+
+        <!-- Phase 2: Grand SS / SSR Card Reveal -->
+        <div class="ss-reveal-stage hidden" id="ss-reveal-stage">
+          <div class="ss-sunburst"></div>
+          <div class="ss-banner-pill" id="ss-banner-pill">🌈 传说 SS 诞生！</div>
+          <div class="ss-grand-card" id="ss-grand-card"></div>
+          <div class="ss-grand-name" id="ss-grand-name">SS · 库日天</div>
+          <div class="ss-ovr-jump" id="ss-ovr-jump">⚡ 44 ➔ 178</div>
+          <button class="big-btn primary" id="btn-close-ss">✨ 收下神卡</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 2: Foil Pack Ripping -->
+    <div class="modal-backdrop hidden" id="pack-modal">
+      <div class="pack-modal-inner">
+        <div class="rip-stage" id="rip-stage">
+          <div class="rip-hint">👆 滑动或点击撕开</div>
+          <div class="foil-pack" id="foil-pack">
+            <div class="foil-tear-strip" id="foil-tear-strip">
+              <span>✂ 撕开封口 ✂</span>
+              <div class="tear-progress" id="tear-progress"></div>
+            </div>
+            <div class="foil-body" id="foil-body">
+              <div class="foil-shine"></div>
+              <div class="foil-badge" id="foil-badge">球星</div>
+              <div class="foil-icon" id="foil-icon">🏀</div>
+              <div class="foil-title" id="foil-title">街头新秀池</div>
+              <div class="foil-sub" id="foil-sub">3 张</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="reveal-stage hidden" id="reveal-stage">
+          <div class="reveal-title" id="reveal-title">点击翻卡</div>
+          <div class="reveal-cards-row" id="reveal-cards-row"></div>
+          <div class="reveal-actions">
+            <button class="big-btn secondary" id="btn-flip-all">✨ 全翻</button>
+            <button class="big-btn primary hidden" id="btn-open-again">🎴 再撕</button>
+            <button class="big-btn success hidden" id="btn-close-pack">✓ 收下</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 3: Player Gear Equip Sheet -->
+    <div class="modal-backdrop hidden" id="gear-modal">
+      <div class="gear-sheet">
+        <div class="gear-sheet-head">
+          <div class="gs-player-info">
+            <div id="gs-avatar"></div>
+            <div>
+              <div class="gs-name" id="gs-name">库日天</div>
+              <div class="gs-sub" id="gs-sub">评分 105</div>
+            </div>
+          </div>
+          <button class="mini-icon-btn" id="btn-close-gear">✕</button>
+        </div>
+
+        <div class="gs-slots-row" id="gs-slots-row"></div>
+        <div class="gs-set-status" id="gs-set-status"></div>
+        <div class="gs-pick-list" id="gs-pick-list"></div>
+      </div>
+    </div>
+
+    <!-- MODAL 4: Card Detail Inspector -->
+    <div class="modal-backdrop hidden" id="detail-modal">
+      <div class="detail-sheet">
+        <div class="detail-head">
+          <span class="sec-title" id="detail-title">卡牌详情</span>
+          <button class="mini-icon-btn" id="btn-close-detail">✕</button>
+        </div>
+        <div id="detail-body"></div>
+      </div>
+    </div>
+
+    <!-- MODAL 5: Friend Clash -->
+    <div class="modal-backdrop hidden" id="boss-modal">
+      <div class="boss-dialog">
+        <div class="boss-header">
+          <span class="boss-tag">⚔️ 好友约战</span>
+          <h2 id="boss-modal-title">VS 好友</h2>
+        </div>
+
+        <div class="boss-scoreboard">
+          <div class="bs-side home">
+            <div class="bs-label">我方</div>
+            <div class="bs-score" id="boss-home-score">0</div>
+          </div>
+          <div class="bs-vs">
+            <div class="bs-round" id="boss-round-txt">1 / 6</div>
+            <div class="bs-power" id="boss-power-txt">300 vs 330</div>
+          </div>
+          <div class="bs-side away">
+            <div class="bs-label" id="boss-away-label">好友</div>
+            <div class="bs-score" id="boss-away-score">0</div>
+          </div>
+        </div>
+
+        <div class="boss-clash-log" id="boss-clash-log"></div>
+
+        <div class="boss-footer">
+          <button class="big-btn primary" id="btn-boss-clutch">🔥 绝杀爆发</button>
+          <button class="big-btn success hidden" id="btn-boss-close">✓ 确定</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 6: Offline Earnings -->
+    <div class="modal-backdrop hidden" id="offline-modal">
+      <div class="dialog-card">
+        <div class="dialog-emoji">💤🏀💵</div>
+        <h2>挂机收益</h2>
+        <p id="offline-summary">离线 10 分钟</p>
+        <div class="offline-reward-box">
+          <div class="offline-cash" id="offline-cash">+ $0</div>
+          <div class="offline-meta" id="offline-meta">收益已累计</div>
+        </div>
+        <button class="big-btn primary" id="btn-claim-offline">💵 收下</button>
+      </div>
+    </div>
+
+    <!-- MODAL 7: In-App Auto-Update Notification -->
+    <div class="modal-backdrop hidden" id="update-modal">
+      <div class="dialog-card update-dialog">
+        <div class="dialog-emoji">🚀✨</div>
+        <h2 id="update-title">发现新版本</h2>
+        <div class="update-ver-pill" id="update-ver-pill">v1.1.0 ➔ v1.2.0</div>
+        <ul class="update-notes" id="update-notes"></ul>
+        <div class="update-tip">💾 本地存档将完整保留，点击即刻完成热更新</div>
+        <div class="update-actions">
+          <button class="big-btn secondary" id="btn-update-later">稍后再说</button>
+          <button class="big-btn primary" id="btn-update-now">⚡ 立即更新</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 8: Five-Star Poster Preview & Download -->
+    <div class="modal-backdrop hidden" id="poster-modal">
+      <div class="dialog-card poster-dialog">
+        <h2>📸 五虎战绩海报</h2>
+        <div class="poster-preview-wrap">
+          <img id="poster-preview-img" alt="口袋全明星五虎战绩海报" />
+        </div>
+        <div class="poster-actions">
+          <button class="big-btn primary" id="btn-download-poster">💾 保存/分享海报</button>
+          <button class="big-btn secondary" id="btn-close-poster">关闭</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 9: Level Inherit Confirmation when Replacing Starter -->
+    <div class="modal-backdrop hidden" id="inherit-modal">
+      <div class="dialog-card inherit-dialog">
+        <h2>🔄 无损替换上阵</h2>
+        <p id="inherit-desc">是否将原首发的等级直接免费继承给新球员？</p>
+        <div class="inherit-compare" id="inherit-compare"></div>
+        <div class="inherit-actions">
+          <button class="big-btn primary" id="btn-inherit-yes">🔄 免费继承等级并上阵</button>
+          <button class="big-btn secondary" id="btn-inherit-no">🏀 直接上阵（保留原等级）</button>
+          <button class="big-btn secondary" id="btn-inherit-cancel" style="opacity:0.75">取消</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast-container" id="toast-container"></div>
+  </div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
