@@ -41,10 +41,10 @@ import { renderGearSVG } from './gearArt.js';
 import { sound } from './audio.js';
 
 const SAVE_KEY = 'legend_pack_league_v6_199_rare';
-const APP_VERSION = '3.0.1';
-const APP_BUILD = 2026121621;
+const APP_VERSION = '3.0.2';
+const APP_BUILD = 2026121622;
 const FALLBACK_CHANGELOG = [
-  '🛠️ 修复配装页当背包暂无同部位空闲护具时，点击已穿戴护具的「🔨 打造」和「卸下」按钮无响应的问题',
+  '✨ 配装页「打造」按钮升级为「✨ 重铸词条」，点击直接就地重铸该护具词条，全身试衣间实时变色刷新套装效果！',
 ];
 
 let pendingUpdateInfo = null;
@@ -2595,7 +2595,7 @@ function rollForgedAffix(excludeSeriesId = null, rate = GEAR_DIRECT_FORGE_RATE) 
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
-function forgeGearAffix(gear, ownerId = null) {
+function forgeGearAffix(gear, ownerId = null, stayInGearModal = false) {
   if (!gear) return;
   const gm = getGearDisplayMeta(gear);
   const cost = GEAR_FORGE_COSTS[gm.tier] || 70000;
@@ -2604,7 +2604,7 @@ function forgeGearAffix(gear, ownerId = null) {
     return;
   }
   if (gm.hasAffix) {
-    if (!confirm(`该护具已拥有【${gm.affixTag}】词条，确认花费 ${formatMoney(cost)} 重新打造词条吗？`)) return;
+    if (!confirm(`该护具已拥有【${gm.affixTag}】词条，确认花费 ${formatMoney(cost)} 重铸词条吗？`)) return;
   }
 
   state.cash -= cost;
@@ -2614,16 +2614,16 @@ function forgeGearAffix(gear, ownerId = null) {
     gear.seriesId = rolled;
     const nextMeta = getGearDisplayMeta(gear);
     sound.playReveal('legendary');
-    showToast(`✨ 打造出传奇词条【${nextMeta.affixTag}】！变为 ${nextMeta.name}！`);
+    showToast(`✨ 重铸出传奇词条【${nextMeta.affixTag}】！变为 ${nextMeta.name}！`);
   } else {
     sound.playBlock();
-    showToast(`🔨 本次打造未出词条（${Math.round(GEAR_DIRECT_FORGE_RATE * 100)}% 概率出 水花/铁血/曼巴），可继续打造！`);
+    showToast(`🔨 本次重铸未出新词条（${Math.round(GEAR_DIRECT_FORGE_RATE * 100)}% 概率出 水花/铁血/曼巴/飞人），可继续重铸！`);
   }
 
   saveState();
   renderAllPanels();
   if (!document.getElementById('gear-modal').classList.contains('hidden')) renderGearModal();
-  openGearDetail(gear, ownerId, false);
+  if (!stayInGearModal) openGearDetail(gear, ownerId, false);
 }
 
 function openGearDetail(gear, ownerId = null, playSfx = true) {
@@ -3640,9 +3640,10 @@ function renderGearModal() {
     const row = document.createElement('div');
     row.className = 'vault-item';
     row.style.borderColor = gm.q.color;
-    row.innerHTML = `${renderFramedGear(eq)}<div><div class="gtc-name" style="text-align:left;color:${gm.color}">${gm.name} <span style="font-size:10px;color:#94a3b8">⚡+${formatPower(getGearPiecePower(eq))}</span></div><div style="font-size:10px;color:${gm.hasAffix ? '#fde047' : '#94a3b8'}">${gm.hasAffix ? `⚡ ${gm.ruleTag}` : '⚙️ 无词条（点头像打造词条）'}</div></div><div class="vault-btns"><button class="card-btn starup" data-forge="1">🔨打造</button><button class="card-btn shard-info" data-unequip="1" style="cursor:pointer;color:#fb7185;border-color:#fb7185">卸下</button></div>`;
+    const reforgeCost = GEAR_FORGE_COSTS[gm.tier] || 70000;
+    row.innerHTML = `${renderFramedGear(eq)}<div><div class="gtc-name" style="text-align:left;color:${gm.color}">${gm.name} <span style="font-size:10px;color:#94a3b8">⚡+${formatPower(getGearPiecePower(eq))}</span></div><div style="font-size:10px;color:${gm.hasAffix ? '#fde047' : '#94a3b8'}">${gm.hasAffix ? `⚡ ${gm.ruleTag}` : '⚙️ 无词条（可重铸出词条）'}</div></div><div class="vault-btns"><button class="card-btn starup" data-forge="1" title="花费 ${formatMoney(reforgeCost)} 重铸词条">✨重铸词条</button><button class="card-btn shard-info" data-unequip="1" style="cursor:pointer;color:#fb7185;border-color:#fb7185">卸下</button></div>`;
     row.querySelector('.avatar-frame').addEventListener('click', () => openGearDetail(eq, playerId));
-    row.querySelector('[data-forge]').addEventListener('click', () => openGearDetail(eq, playerId));
+    row.querySelector('[data-forge]').addEventListener('click', () => forgeGearAffix(eq, playerId, true));
     row.querySelector('[data-unequip]').addEventListener('click', () => {
       sound.playClick(); state.gearBag.push(eq); owned.gear[slotId] = null; saveState(); renderGearModal(); renderAllPanels();
       if (activeDetailPlayerId === playerId && !document.getElementById('detail-modal').classList.contains('hidden')) openPlayerDetail(playerId, false);
