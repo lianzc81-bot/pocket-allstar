@@ -649,3 +649,79 @@ export const TACTIC_CARDS = [
     effect: { skillChance: 0.16, ruleBoost: 0.14 },
   },
 ];
+
+// ================= 30 NBA OPPONENT TEAMS (MATCHUP SYSTEM) =================
+export const OPPONENT_TEAMS = [
+  { id: 'lal', name: '紫金湖人', icon: '🟣', color: '#a855f7', strongPos: 'SF', weakPos: 'PG', styleTag: '锋线强攻' },
+  { id: 'bos', name: '波士顿绿军', icon: '☘️', color: '#22c55e', strongPos: 'SG', weakPos: 'C',  styleTag: '双探花压制' },
+  { id: 'gsw', name: '金州勇士', icon: '💛', color: '#facc15', strongPos: 'PG', weakPos: 'C',  styleTag: '外线三分雨' },
+  { id: 'den', name: '丹佛掘金', icon: '⛏️', color: '#3b82f6', strongPos: 'C',  weakPos: 'SG', styleTag: '中锋策应' },
+  { id: 'okc', name: '俄城雷霆', icon: '⚡', color: '#38bdf8', strongPos: 'PG', weakPos: 'PF', styleTag: '青春风暴' },
+  { id: 'phx', name: '菲尼克斯太阳', icon: '☀️', color: '#f97316', strongPos: 'SG', weakPos: 'C',  styleTag: '中投死光' },
+  { id: 'dal', name: '达拉斯独行侠', icon: '🐴', color: '#2563eb', strongPos: 'PG', weakPos: 'PF', styleTag: '后场双核' },
+  { id: 'mil', name: '密尔沃基雄鹿', icon: '🦌', color: '#15803d', strongPos: 'PF', weakPos: 'SG', styleTag: '禁区怪物' },
+  { id: 'phi', name: '费城76人', icon: '🔔', color: '#1d4ed8', strongPos: 'C',  weakPos: 'SF', styleTag: '内线巨兽' },
+  { id: 'min', name: '明尼苏达森林狼', icon: '🐺', color: '#0ea5e9', strongPos: 'SG', weakPos: 'PG', styleTag: '双塔护筐' },
+  { id: 'nyk', name: '纽约尼克斯', icon: '🗽', color: '#ea580c', strongPos: 'PG', weakPos: 'C',  styleTag: '铁血锡伯杜' },
+  { id: 'mia', name: '迈阿密热火', icon: '🔥', color: '#dc2626', strongPos: 'SF', weakPos: 'PG', styleTag: '热火文化' },
+  { id: 'mem', name: '孟菲斯灰熊', icon: '🐻', color: '#0284c7', strongPos: 'PG', weakPos: 'SF', styleTag: '暴力冲筐' },
+  { id: 'lac', name: '洛杉矶快船', icon: '⛵', color: '#ef4444', strongPos: 'SF', weakPos: 'C',  styleTag: '锋线绞杀' },
+  { id: 'sac', name: '萨克拉门托国王', icon: '👑', color: '#7c3aed', strongPos: 'PG', weakPos: 'PF', styleTag: '点亮光束' },
+  { id: 'cle', name: '克利夫兰骑士', icon: '⚔️', color: '#991b1b', strongPos: 'SG', weakPos: 'SF', styleTag: '内外双核' },
+  { id: 'orl', name: '奥兰多魔术', icon: '✨', color: '#2563eb', strongPos: 'PF', weakPos: 'PG', styleTag: '长人阵防守' },
+  { id: 'ind', name: '印第安纳步行者', icon: '🏎️', color: '#eab308', strongPos: 'PG', weakPos: 'C',  styleTag: '极速炮轰' },
+  { id: 'hou', name: '休斯顿火箭', icon: '🚀', color: '#dc2626', strongPos: 'C',  weakPos: 'PG', styleTag: '休城天赋团' },
+  { id: 'sas', name: '圣安东尼奥马刺', icon: '🌵', color: '#94a3b8', strongPos: 'C',  weakPos: 'SG', styleTag: '遮天蔽日' },
+  { id: 'nop', name: '新奥尔良鹈鹕', icon: '🦅', color: '#0f766e', strongPos: 'PF', weakPos: 'PG', styleTag: '重装冲击' },
+  { id: 'atl', name: '亚特兰大老鹰', icon: '🦅', color: '#e11d48', strongPos: 'PG', weakPos: 'C',  styleTag: '挡拆外线' },
+  { id: 'chi', name: '芝加哥公牛', icon: '🐂', color: '#b91c1c', strongPos: 'SG', weakPos: 'PF', styleTag: '中投快攻' },
+  { id: 'bkn', name: '布鲁克林篮网', icon: '🌉', color: '#64748b', strongPos: 'SF', weakPos: 'C',  styleTag: '侧翼机动' },
+  { id: 'tor', name: '多伦多猛龙', icon: '🦖', color: '#be123c', strongPos: 'PF', weakPos: 'SG', styleTag: '锋线转换' },
+  { id: 'uta', name: '犹他爵士', icon: '🎷', color: '#ca8a04', strongPos: 'PF', weakPos: 'PG', styleTag: '高炮台体系' },
+  { id: 'por', name: '波特兰开拓者', icon: '🌹', color: '#dc2626', strongPos: 'SG', weakPos: 'PF', styleTag: '后场乱战' },
+  { id: 'cha', name: '夏洛特黄蜂', icon: '🐝', color: '#0d9488', strongPos: 'PG', weakPos: 'C',  styleTag: '华丽快打' },
+  { id: 'was', name: '华盛顿奇才', icon: '🧙', color: '#1d4ed8', strongPos: 'SF', weakPos: 'C',  styleTag: '外线自由火' },
+  { id: 'det', name: '底特律活塞', icon: '⚙️', color: '#2563eb', strongPos: 'PG', weakPos: 'SF', styleTag: '硬汉肉搏' },
+];
+
+// ================= DYNAMIC LINEUP SYSTEMS (STYLE / ERA SYNERGY) =================
+export const LINEUP_SYSTEMS = [
+  {
+    id: 'sys_five_out', name: '五外炮轰', icon: '💦', color: '#38bdf8',
+    condText: '首发 ≥3 名三分手',
+    desc: '全队三分得分 +25% · 出手速度 +12%',
+    check: members => members.filter(m => m.player.style === 'three').length >= 3,
+    effect: { threeScore: 0.25, speedBonus: 0.12 },
+  },
+  {
+    id: 'sys_lob_city', name: '暴力空接', icon: '💪', color: '#fb923c',
+    condText: '首发 ≥3 名扣将',
+    desc: '全队扣篮得分 +32% · 打铁 20% 概率保连',
+    check: members => members.filter(m => m.player.style === 'dunk').length >= 3,
+    effect: { dunkScore: 0.32, keepStreak: 0.20 },
+  },
+  {
+    id: 'sys_balanced', name: '均衡全能', icon: '⚖️', color: '#4ade80',
+    condText: '三分/扣篮/均衡各 ≥1 人',
+    desc: '全队能力值 +14% · 命中率 +6%',
+    check: members => {
+      const s = new Set(members.map(m => m.player.style));
+      return s.has('three') && s.has('dunk') && s.has('balanced');
+    },
+    effect: { teamPowerPct: 0.14, hitDelta: 0.06 },
+  },
+  {
+    id: 'sys_street', name: '街头风暴', icon: '🌟', color: '#34d399',
+    condText: '首发 ≥2 名原创球星',
+    desc: '全队钞票收益 +25% · 绝技触发 +12%',
+    check: members => members.filter(m => m.player.era === 'original').length >= 2,
+    effect: { cashMult: 0.25, skillChance: 0.12 },
+  },
+  {
+    id: 'sys_dynasty', name: '传奇王朝', icon: '🏛️', color: '#fbbf24',
+    condText: '首发 ≥2 名历史传奇',
+    desc: '精英关得分 +30% · 全队能力值 +12%',
+    check: members => members.filter(m => m.player.era === 'legend').length >= 2,
+    effect: { eliteScore: 0.30, teamPowerPct: 0.12 },
+  },
+];

@@ -6,7 +6,7 @@
 
 [![Online Demo](https://img.shields.io/badge/立即开玩-Cloudflare_Pages-f97316?style=for-the-badge&logo=cloudflare&logoColor=white)](https://legend-pack-league.pages.dev)
 [![Android APK](https://img.shields.io/badge/Android_APK-下载安装包-22c55e?style=for-the-badge&logo=android&logoColor=white)](https://github.com/lianzc81-bot/pocket-allstar/releases/latest)
-[![Version](https://img.shields.io/badge/Version-v2.8.0-3b82f6?style=for-the-badge)](./version.json)
+[![Version](https://img.shields.io/badge/Version-v2.9.0-3b82f6?style=for-the-badge)](./version.json)
 [![Players](https://img.shields.io/badge/全明星图鉴-100_位球星-10b981?style=for-the-badge)](./球员名单.md)
 
 [🎮 在线试玩](https://legend-pack-league.pages.dev) · [📱 安卓 APK 下载](https://github.com/lianzc81-bot/pocket-allstar/releases/latest) · [📸 截图预览](#-游戏截图预览) · [📋 100人球员名单](./球员名单.md) · [✨ 核心玩法](#-核心玩法)
@@ -170,6 +170,11 @@ python -m http.server 8080
 ---
 
 ## 📝 近期更新日志
+
+### `v2.9.0`
+- **🎯 全明星三分大赛小游戏**：顶部一键进入 15 球花球节奏条挑战（每天免费 3 次），完美出手连击赢海量钞票、抽卡券与稀世护具
+- **🏟️ NBA 30 队对位系统**：普通关轮番迎战 30 支球队，自带强点封锁（-12%）与弱点突破口（+22%），球场左上角实时显示
+- **🔥 动态阵容体系加成**：首发 5 人自动触发「💦五外炮轰 / 💪暴力空接 / ⚖️均衡全能 / 🌟街头风暴 / 🏛️传奇王朝」五大体系光环
 
 ### `v2.8.0`
 - **🃏 局内肉鸽战术卡三选一**：每通关 3 关获 1 次三选一（15 张流派战术卡可叠加升级 Lv.2），每世王朝可自由构筑不同流派

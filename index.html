@@ -21,6 +21,7 @@
         <div class="res-chip power"><span>⚡</span><b id="hud-power">0</b></div>
       </div>
       <div class="hud-mini-btns">
+        <button class="mini-icon-btn minigame-btn" id="btn-minigame" title="全明星三分大赛（每日3次）">🎯</button>
         <button class="mini-icon-btn daily-btn" id="btn-daily-hub" title="7天签到与每日任务">📅</button>
         <button class="mini-icon-btn poster-btn" id="btn-poster" title="生成五虎战绩海报">📸</button>
         <button class="mini-icon-btn share-btn" id="btn-share" title="约战好友">📤</button>
@@ -43,6 +44,7 @@
       <div class="shootout-stage" id="hoop-stage">
         <canvas id="hoop-canvas" width="420" height="162"></canvas>
         <div class="elite-boss-strip hidden" id="elite-boss-strip"></div>
+        <button class="opp-court-pill" id="opponent-court-pill" type="button" title="当前对手球队与弱点位置">VS 🟣湖人</button>
         <button class="tactic-court-pill" id="btn-tactic-draft" type="button" title="局内肉鸽战术卡">🃏 战术 0/6</button>
         <div class="court-corner-bl" id="heat-badge">🏀 x1.0</div>
         <button class="clutch-btn" id="btn-clutch" type="button" disabled>
@@ -68,6 +70,7 @@
     <main class="bottom-workspace">
       <!-- TAB 1: 阵容 -->
       <div class="tab-content active" id="tab-lineup">
+        <div class="lineup-system-bar" id="lineup-system-bar"></div>
         <div class="starting-five-strip" id="starting-five-strip"></div>
 
         <div class="toolbar-row">
@@ -510,6 +513,34 @@
           </div>
           <div class="tactic-deck-list" id="tactic-deck-list"></div>
         </div>
+      </div>
+    </div>
+
+    <!-- MODAL 12: All-Star 3-Point Contest Mini-Game -->
+    <div class="modal-backdrop hidden" id="minigame-modal">
+      <div class="detail-sheet minigame-sheet">
+        <div class="detail-head">
+          <span class="sec-title">🎯 全明星三分大赛</span>
+          <button class="mini-icon-btn" id="btn-close-minigame">✕</button>
+        </div>
+        <div class="mg-top-stats">
+          <div class="mg-stat-box"><span>当前得分</span><b id="mg-score">0</b></div>
+          <div class="mg-stat-box"><span>花球进度</span><b id="mg-ball-idx">0 / 15</b></div>
+          <div class="mg-stat-box"><span>今日剩余</span><b id="mg-tries-left">3 / 3</b></div>
+          <div class="mg-stat-box"><span>历史最高</span><b id="mg-best-score">0</b></div>
+        </div>
+        <div class="mg-rack-row" id="mg-rack-row"></div>
+        <div class="mg-feedback" id="mg-feedback">瞄准绿色完美区点击出手！每第 3 球为 🌟 2 分花球</div>
+        <div class="mg-meter-wrap">
+          <div class="mg-meter-track" id="mg-meter-track">
+            <div class="mg-zone-good"></div>
+            <div class="mg-zone-perfect"></div>
+            <div class="mg-needle" id="mg-needle" style="left:50%"></div>
+          </div>
+          <div class="mg-meter-labels"><span>打铁</span><span>良好</span><span style="color:#4ade80">PERFECT</span><span>良好</span><span>打铁</span></div>
+        </div>
+        <div class="mg-result-box hidden" id="mg-result-box"></div>
+        <button class="big-btn primary mg-shoot-btn" id="btn-mg-action">🏀 开始三分大赛（免费）</button>
       </div>
     </div>
 

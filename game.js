@@ -30,18 +30,20 @@ import {
   DAILY_CHESTS,
   MAX_ACTIVE_TACTICS,
   TACTIC_CARDS,
+  OPPONENT_TEAMS,
+  LINEUP_SYSTEMS,
 } from './data.js';
 import { renderAvatarSVG } from './avatars.js';
 import { renderGearSVG } from './gearArt.js';
 import { sound } from './audio.js';
 
 const SAVE_KEY = 'legend_pack_league_v6_199_rare';
-const APP_VERSION = '2.8.0';
-const APP_BUILD = 2026121608;
+const APP_VERSION = '2.9.0';
+const APP_BUILD = 2026121609;
 const FALLBACK_CHANGELOG = [
-  '🃏 局内肉鸽战术卡三选一：每通关 3 关获 1 次三选一（15 张流派战术卡可叠加升级 Lv.2），每世王朝都能玩出不同打法',
-  '🔋 体力轮换系统：首发投篮消耗体力，板凳球员自动快速回体，支持「🔄 自动轮换」让百人图鉴与替补阵容真正派上用场',
-  '📅 7天连续签到（第7天必得S超巨）、每日任务活跃宝箱、免费抽卡券、离线开箱掉护具+每日免费双倍、主页智能下一步目标',
+  '🎯 全明星三分大赛小游戏上线：15球花球节奏手感条，每天免费挑战 3 次，赢海量钞票、抽卡券与稀世护具！',
+  '🏟️ NBA 30 队对位系统：普通关轮番迎战 30 支球队，每队拥有强点封锁与弱点突破口（弱点位置得分 +22%）',
+  '🔥 阵容体系加成：根据当前首发自动激活「五外炮轰 / 暴力空接 / 均衡全能 / 街头风暴 / 传奇王朝」五大体系光环！',
 ];
 
 let pendingUpdateInfo = null;
@@ -105,12 +107,14 @@ function createInitialState() {
     tacticDraftPool: [],
     tacticRerollUsed: false,
     signin: { streak: 0, lastDate: '' },
+    threePtBest: 0,
     daily: {
       date: '',
       stats: { shotsMade: 0, stagesCleared: 0, pulls: 0, clutchUsed: 0, crafts: 0 },
       claimedTasks: [],
       claimedChests: [],
       offlineDoubleDate: '',
+      minigamePlays: 0,
     },
     stats: { packsOpened: 0, maxStreak: 0, playerSynthesized: 0, ssSynthesized: 0, gearDropped: 0, gearSynthesized: 0 },
     lastSavedAt: Date.now(),
@@ -211,12 +215,14 @@ function loadState() {
       tacticDraftPool: Array.isArray(parsed.tacticDraftPool) ? parsed.tacticDraftPool.filter(id => TACTIC_CARDS.some(c => c.id === id)) : [],
       tacticRerollUsed: Boolean(parsed.tacticRerollUsed),
       signin: { streak: Number(parsed.signin?.streak) || 0, lastDate: String(parsed.signin?.lastDate || '') },
+      threePtBest: Math.max(0, Number(parsed.threePtBest) || 0),
       daily: {
         date: String(parsed.daily?.date || ''),
         stats: { ...base.daily.stats, ...(parsed.daily?.stats || {}) },
         claimedTasks: Array.isArray(parsed.daily?.claimedTasks) ? parsed.daily.claimedTasks : [],
         claimedChests: Array.isArray(parsed.daily?.claimedChests) ? parsed.daily.claimedChests : [],
         offlineDoubleDate: String(parsed.daily?.offlineDoubleDate || ''),
+        minigamePlays: Math.max(0, Number(parsed.daily?.minigamePlays) || 0),
       },
       packMult: parsed.packMult === 10 ? 10 : 1,
       stats: { ...base.stats, ...(parsed.stats || {}) },
@@ -633,6 +639,7 @@ function ensureDailyFresh() {
       claimedTasks: [],
       claimedChests: [],
       offlineDoubleDate: state.daily?.offlineDoubleDate === today ? today : '',
+      minigamePlays: 0,
     };
   }
   if (!state.signin) state.signin = { streak: 0, lastDate: '' };
@@ -1090,15 +1097,267 @@ function tickBenchStaminaRecovery(dt) {
   });
 }
 
+// ================= v2.9.0 NBA 30-TEAM MATCHUP, LINEUP SYSTEMS & 3-POINT CONTEST =================
+function getStageOpponent(stageNum) {
+  if (stageNum % 10 === 0) return null;
+  const idx = (stageNum - 1) % OPPONENT_TEAMS.length;
+  return OPPONENT_TEAMS[idx] || OPPONENT_TEAMS[0];
+}
+
+function getLineupSystemBonuses(members) {
+  const b = {
+    activeSystems: [],
+    teamPowerPct: 0, threeScore: 0, dunkScore: 0, speedBonus: 0,
+    hitDelta: 0, keepStreak: 0, cashMult: 0, skillChance: 0, eliteScore: 0,
+  };
+  for (const sys of LINEUP_SYSTEMS) {
+    if (!sys.check(members)) continue;
+    b.activeSystems.push(sys);
+    const e = sys.effect || {};
+    if (e.teamPowerPct) b.teamPowerPct += e.teamPowerPct;
+    if (e.threeScore) b.threeScore += e.threeScore;
+    if (e.dunkScore) b.dunkScore += e.dunkScore;
+    if (e.speedBonus) b.speedBonus += e.speedBonus;
+    if (e.hitDelta) b.hitDelta += e.hitDelta;
+    if (e.keepStreak) b.keepStreak = Math.min(0.65, b.keepStreak + e.keepStreak);
+    if (e.cashMult) b.cashMult += e.cashMult;
+    if (e.skillChance) b.skillChance += e.skillChance;
+    if (e.eliteScore) b.eliteScore += e.eliteScore;
+  }
+  return b;
+}
+
+const MG_MAX_DAILY = 3;
+const MG_TOTAL_BALLS = 15;
+const mgState = {
+  running: false,
+  finished: false,
+  ballIdx: 0,
+  score: 0,
+  perfectStreak: 0,
+  results: [],
+  needlePos: 50,
+  needleDir: 1,
+  needleSpeed: 88,
+  rafId: null,
+  lastTs: 0,
+};
+
+function getMinigameTriesLeft() {
+  ensureDailyFresh();
+  return Math.max(0, MG_MAX_DAILY - (state.daily.minigamePlays || 0));
+}
+
+function renderMinigameUI() {
+  const triesLeft = getMinigameTriesLeft();
+  const sEl = document.getElementById('mg-score');
+  const bEl = document.getElementById('mg-ball-idx');
+  const tEl = document.getElementById('mg-tries-left');
+  const bestEl = document.getElementById('mg-best-score');
+  if (sEl) sEl.textContent = mgState.score;
+  if (bEl) bEl.textContent = `${mgState.ballIdx} / ${MG_TOTAL_BALLS}`;
+  if (tEl) tEl.textContent = `${triesLeft} / ${MG_MAX_DAILY}`;
+  if (bestEl) bestEl.textContent = state.threePtBest || 0;
+
+  const rack = document.getElementById('mg-rack-row');
+  if (rack) {
+    rack.innerHTML = Array.from({ length: MG_TOTAL_BALLS }, (_, i) => {
+      const isMoney = (i + 1) % 3 === 0;
+      const res = mgState.results[i];
+      const cls = [
+        'mg-ball-dot',
+        isMoney ? 'money' : '',
+        mgState.running && i === mgState.ballIdx ? 'active' : '',
+        res === 'hit' ? 'hit' : res === 'miss' ? 'miss' : '',
+      ].filter(Boolean).join(' ');
+      return `<div class="${cls}" title="${isMoney ? '🌟 2分花球' : '普通球 1分'}"></div>`;
+    }).join('');
+  }
+
+  const btn = document.getElementById('btn-mg-action');
+  if (btn) {
+    if (mgState.running) {
+      const isMoney = (mgState.ballIdx + 1) % 3 === 0;
+      btn.disabled = false;
+      btn.textContent = isMoney ? '🌟 花球出手！（2分 · 空格）' : '🏀 立即出手！（空格）';
+    } else if (triesLeft > 0) {
+      btn.disabled = false;
+      btn.textContent = mgState.finished ? `🏀 再来一局（剩余 ${triesLeft} 次）` : `🏀 开始三分大赛（剩余 ${triesLeft} 次）`;
+    } else {
+      btn.disabled = true;
+      btn.textContent = '✅ 今日 3 次已用完，明天再来！';
+    }
+  }
+}
+
+function stepMinigameAnim(ts) {
+  if (!mgState.running) return;
+  const dt = mgState.lastTs ? Math.min(0.05, (ts - mgState.lastTs) / 1000) : 0.016;
+  mgState.lastTs = ts;
+  mgState.needlePos += mgState.needleDir * mgState.needleSpeed * dt;
+  if (mgState.needlePos >= 98) { mgState.needlePos = 98; mgState.needleDir = -1; }
+  else if (mgState.needlePos <= 2) { mgState.needlePos = 2; mgState.needleDir = 1; }
+  const needle = document.getElementById('mg-needle');
+  if (needle) needle.style.left = `${mgState.needlePos}%`;
+  mgState.rafId = requestAnimationFrame(stepMinigameAnim);
+}
+
+function startMinigameRound() {
+  if (mgState.running) return;
+  if (getMinigameTriesLeft() <= 0) { showToast('今日三分大赛次数已用完，明天零点刷新！'); return; }
+  ensureDailyFresh();
+  state.daily.minigamePlays = (state.daily.minigamePlays || 0) + 1;
+  saveState();
+
+  mgState.running = true;
+  mgState.finished = false;
+  mgState.ballIdx = 0;
+  mgState.score = 0;
+  mgState.perfectStreak = 0;
+  mgState.results = [];
+  mgState.needlePos = 10;
+  mgState.needleDir = 1;
+  mgState.needleSpeed = 92;
+  mgState.lastTs = 0;
+
+  const resBox = document.getElementById('mg-result-box');
+  if (resBox) resBox.classList.add('hidden');
+  const fb = document.getElementById('mg-feedback');
+  if (fb) fb.textContent = '🔥 开始！瞄准中间绿色 PERFECT 区域出手！';
+  sound.playClick();
+  renderMinigameUI();
+  updateHUD();
+  mgState.rafId = requestAnimationFrame(stepMinigameAnim);
+}
+
+function shootMinigameBall() {
+  if (!mgState.running) return;
+  const pos = mgState.needlePos;
+  const isMoney = (mgState.ballIdx + 1) % 3 === 0;
+  const ptsVal = isMoney ? 2 : 1;
+  const fb = document.getElementById('mg-feedback');
+
+  let made = false;
+  let gradeTxt = '';
+  if (pos >= 42 && pos <= 58) {
+    made = true;
+    mgState.perfectStreak += 1;
+    gradeTxt = isMoney
+      ? `🌟 PERFECT 花球空心！+${ptsVal}分（${mgState.perfectStreak}连完美）`
+      : `🔥 PERFECT 完美出手！+${ptsVal}分`;
+    sound.playDunk();
+  } else if (pos >= 26 && pos <= 74) {
+    made = Math.random() < 0.78;
+    mgState.perfectStreak = 0;
+    gradeTxt = made
+      ? `🏀 GOOD 命中！+${ptsVal}分`
+      : `💨 差一点点！擦筐而出`;
+    if (made) sound.playSwish(true);
+    else sound.playBlock();
+  } else {
+    made = false;
+    mgState.perfectStreak = 0;
+    gradeTxt = `🧱 出手偏了！打铁！`;
+    sound.playBlock();
+  }
+
+  if (made) {
+    mgState.score += ptsVal;
+    mgState.results.push('hit');
+    recordDailyStat('shotsMade', 1);
+  } else {
+    mgState.results.push('miss');
+  }
+
+  if (fb) fb.textContent = gradeTxt;
+  mgState.ballIdx += 1;
+  // Slightly ramp needle speed as contest heats up
+  mgState.needleSpeed = Math.min(162, 92 + mgState.ballIdx * 4.5);
+
+  if (mgState.ballIdx >= MG_TOTAL_BALLS) {
+    finishMinigameRound();
+  } else {
+    renderMinigameUI();
+  }
+}
+
+function finishMinigameRound() {
+  mgState.running = false;
+  mgState.finished = true;
+  if (mgState.rafId) { cancelAnimationFrame(mgState.rafId); mgState.rafId = null; }
+
+  const sc = mgState.score;
+  const cfg = getStageConfig(state.stage);
+  const stageScale = Math.max(1, cfg.clearBonus / 60);
+  let tierName, cashReward, tickets, gearDrop = 0, highGear = false;
+  if (sc >= 18) {
+    tierName = '🏆 三分大赛总冠军';
+    cashReward = Math.round(12000 * stageScale);
+    tickets = 8;
+    gearDrop = 1;
+    highGear = true;
+  } else if (sc >= 14) {
+    tierName = '🌟 全明星三分王';
+    cashReward = Math.round(6500 * stageScale);
+    tickets = 5;
+    gearDrop = 1;
+  } else if (sc >= 8) {
+    tierName = '🔥 精准外线射手';
+    cashReward = Math.round(3000 * stageScale);
+    tickets = 3;
+  } else {
+    tierName = '🏀 重在参与奖';
+    cashReward = Math.round(1200 * stageScale);
+    tickets = 1;
+  }
+
+  const isNewBest = sc > (state.threePtBest || 0);
+  if (isNewBest) state.threePtBest = sc;
+  state.cash += cashReward;
+  state.freeTickets = (state.freeTickets || 0) + tickets;
+  for (let i = 0; i < gearDrop; i++) dropRareGearCard(state.stage + (highGear ? 15 : 0), highGear, true);
+
+  sound.playWin();
+  saveState();
+  renderMinigameUI();
+  renderAllPanels();
+
+  const resBox = document.getElementById('mg-result-box');
+  if (resBox) {
+    resBox.innerHTML = `
+      <div>${tierName} · 本局得分 <b>${sc} / 20</b>${isNewBest ? ' 🆕新纪录!' : ''}</div>
+      <div>奖励：💵 +${formatMoney(cashReward)} · 🎟️ 抽卡券 ×${tickets}${gearDrop ? ' · 🛡️ 随机护具×1' : ''}</div>
+    `;
+    resBox.classList.remove('hidden');
+  }
+}
+
+function openMinigameModal() {
+  sound.playClick();
+  ensureDailyFresh();
+  renderMinigameUI();
+  document.getElementById('minigame-modal').classList.remove('hidden');
+}
+
+function closeMinigameModal() {
+  if (mgState.running) {
+    mgState.running = false;
+    if (mgState.rafId) { cancelAnimationFrame(mgState.rafId); mgState.rafId = null; }
+  }
+  sound.playClick();
+  document.getElementById('minigame-modal').classList.add('hidden');
+}
+
 function getTeamComputed() {
   let members = POSITIONS.map(pos => {
     const id = state.lineup[pos];
     return { id, player: PLAYER_MAP[id], owned: state.roster[id] || makeRosterEntry(), stats: getPlayerStats(id, true) };
   });
 
-  // Aggregate team-wide Gear ZONE auras + Roguelike Tactic team power
+  // Aggregate team-wide Gear ZONE auras + Roguelike Tactic + Dynamic Lineup System bonuses
   const tb = getTacticBonuses();
-  let teamPowerPct = tb.teamPowerPct || 0, teamHit = 0, teamSkill = 0, gearDropBonus = 0, hasDynastyZone = false;
+  const sysB = getLineupSystemBonuses(members);
+  let teamPowerPct = (tb.teamPowerPct || 0) + (sysB.teamPowerPct || 0), teamHit = 0, teamSkill = 0, gearDropBonus = 0, hasDynastyZone = false;
   for (const m of members) {
     const pc = m.stats.pct || {};
     if (pc.teamPowerPct) teamPowerPct += pc.teamPowerPct;
@@ -1114,7 +1373,7 @@ function getTeamComputed() {
   });
 
   const power = Math.round(members.reduce((sum, m) => sum + m.eff.power, 0));
-  return { members, power, teamPowerPct, teamHit, teamSkill, gearDropBonus, hasDynastyZone };
+  return { members, power, teamPowerPct, teamHit, teamSkill, gearDropBonus, hasDynastyZone, sysB };
 }
 
 function getPackTotalCost(pack, mult) {
@@ -1229,6 +1488,8 @@ function fireNextPlayerShot() {
   const cfg = getStageConfig(state.stage);
   const combo = getComboBonuses();
   const tb = getTacticBonuses();
+  const sysB = team.sysB || {};
+  const opp = getStageOpponent(state.stage);
 
   const idx = shootout.nextShooterIdx % 5;
   shootout.nextShooterIdx = (shootout.nextShooterIdx + 1) % 5;
@@ -1259,12 +1520,12 @@ function fireNextPlayerShot() {
   const pressure = Math.min(0.15, shootout.streak * 0.009);
   const powerAcc = Math.min(0.22, Math.log2(1 + actor.eff.power / 40) * 0.042);
   const bossHitDelta = cfg.isBoss && cfg.boss ? (cfg.boss.hitDelta || 0) : 0;
-  let hitChance = 0.64 + powerAcc + (combo.hitBonus || 0) + (team.teamHit || 0) + (tb.hitDelta || 0) + stMod.hitDelta + bossHitDelta - pressure;
+  let hitChance = 0.64 + powerAcc + (combo.hitBonus || 0) + (team.teamHit || 0) + (tb.hitDelta || 0) + (sysB.hitDelta || 0) + stMod.hitDelta + bossHitDelta - pressure;
 
   const isClutch = shootout.clutchTimer > 0;
   const isBuzzer = Boolean(tb.buzzerBeater && cfg.isBoss && shootout.timeLeft <= 8);
   const skill = actor.player.skill;
-  const extraSkill = (tb.skillChance || 0) + (isAce ? (tb.aceSkill || 0) : 0);
+  const extraSkill = (tb.skillChance || 0) + (sysB.skillChance || 0) + (isAce ? (tb.aceSkill || 0) : 0);
   const skillFired = Boolean(skill && (isClutch || isBuzzer || Math.random() < skill.trigger + combo.skillChance + (team.teamSkill || 0) + extraSkill));
   if (skillFired) hitChance += 0.35;
 
@@ -1287,7 +1548,7 @@ function fireNextPlayerShot() {
 
       const rebirthCashMult = 1 + (state.rebirthCashBonus || 0);
       const codexCashPct = getCodexStats().cashPct || 0;
-      const baseCash = cfg.baseShotCash * (1 + combo.cash + codexCashPct + (tb.cashMult || 0)) * rebirthCashMult;
+      const baseCash = cfg.baseShotCash * (1 + combo.cash + codexCashPct + (tb.cashMult || 0) + (sysB.cashMult || 0)) * rebirthCashMult;
 
       if (made) {
         recordDailyStat('shotsMade', 1);
@@ -1312,12 +1573,17 @@ function fireNextPlayerShot() {
         let pts = Math.max(2, Math.round((shotType === 'three' ? 3 : 2) * powerScale * stMod.scoreMult));
         if (skillFired || isClutch) pts = Math.round(pts * 1.45);
         if (isAce && tb.aceScore) pts = Math.round(pts * (1 + tb.aceScore));
-        if (shotType === 'three' && (combo.threeScoreBonus || tb.threeScore)) pts = Math.round(pts * (1 + (combo.threeScoreBonus || 0) + (tb.threeScore || 0)));
-        if (shotType === 'dunk' && (rules.dunk_boost || tb.dunkScore)) pts = Math.round(pts * (1 + (rules.dunk_boost || 0) + (tb.dunkScore || 0)));
+        if (shotType === 'three' && (combo.threeScoreBonus || tb.threeScore || sysB.threeScore)) pts = Math.round(pts * (1 + (combo.threeScoreBonus || 0) + (tb.threeScore || 0) + (sysB.threeScore || 0)));
+        if (shotType === 'dunk' && (rules.dunk_boost || tb.dunkScore || sysB.dunkScore)) pts = Math.round(pts * (1 + (rules.dunk_boost || 0) + (tb.dunkScore || 0) + (sysB.dunkScore || 0)));
         if (shootout.streak >= 6 && tb.hotScoreBonus) pts = Math.round(pts * (1 + tb.hotScoreBonus));
         if (isBuzzer) pts = Math.round(pts * 1.50);
+        // NBA 30-Team Opponent Matchup Modifier (attack weakPos +22%, vs strongPos -12%)
+        if (opp) {
+          if (actor.player.pos === opp.weakPos) pts = Math.round(pts * 1.22);
+          else if (actor.player.pos === opp.strongPos) pts = Math.round(pts * 0.88);
+        }
         if (cfg.isBoss) {
-          const eliteMult = 1 + (rules.elite_dmg || 0) + (actor.stats.pct?.eliteBonus || 0) + (combo.eliteBonus || 0) + (tb.eliteScore || 0);
+          const eliteMult = 1 + (rules.elite_dmg || 0) + (actor.stats.pct?.eliteBonus || 0) + (combo.eliteBonus || 0) + (tb.eliteScore || 0) + (sysB.eliteScore || 0);
           pts = Math.round(pts * eliteMult);
           if (cfg.boss) {
             if (shotType === 'dunk' && cfg.boss.dunkMult && cfg.boss.dunkMult !== 1) pts = Math.round(pts * cfg.boss.dunkMult);
@@ -1380,6 +1646,7 @@ function fireNextPlayerShot() {
         if (shootout.brickShields > 0) { shootout.brickShields -= 1; shieldSaved = true; }
         else if (combo.keepStreakChance && Math.random() < combo.keepStreakChance) { shieldSaved = true; }
         else if (tb.keepStreak && Math.random() < tb.keepStreak) { shieldSaved = true; }
+        else if (sysB.keepStreak && Math.random() < sysB.keepStreak) { shieldSaved = true; }
         if (rules.brick_cash) {
           const bc = Math.round(baseCash * rules.brick_cash * 1.3);
           recordCash(bc);
@@ -1650,7 +1917,7 @@ function mainLoop(now) {
       }
     }
     const clutchSpeedMult = shootout.clutchTimer > 0 ? 2.0 : 1.0;
-    const speedMult = (1 + (getComboBonuses().speedBonus || 0) + (getTacticBonuses().speedBonus || 0)) * clutchSpeedMult;
+    const speedMult = (1 + (getComboBonuses().speedBonus || 0) + (getTacticBonuses().speedBonus || 0) + (getTeamComputed().sysB?.speedBonus || 0)) * clutchSpeedMult;
     shootout.shotCooldown += rawDt * state.speed * speedMult;
     if (shootout.shotCooldown >= shootout.shotInterval) { shootout.shotCooldown = 0; fireNextPlayerShot(); }
   }
@@ -3153,6 +3420,18 @@ function updateShootoutHUD() {
     tacBtn.classList.toggle('draft-ready', pend > 0);
     tacBtn.textContent = pend > 0 ? `🃏 战术三选一 (${pend})` : `🃏 战术 ${cnt}/${MAX_ACTIVE_TACTICS}`;
   }
+
+  const oppPill = document.getElementById('opponent-court-pill');
+  if (oppPill) {
+    const opp = getStageOpponent(state.stage);
+    if (opp) {
+      oppPill.classList.remove('hidden');
+      oppPill.textContent = `VS ${opp.icon}${opp.name.slice(-2)} · 弱:${opp.weakPos}`;
+      oppPill.style.borderColor = opp.color;
+    } else {
+      oppPill.classList.add('hidden');
+    }
+  }
 }
 
 function refreshRosterUpgradeButtons() {
@@ -3176,6 +3455,9 @@ function updateHUD() {
   const dailyBtn = document.getElementById('btn-daily-hub');
   if (dailyBtn) dailyBtn.classList.toggle('has-reward', hasAnyDailyRewardReady());
 
+  const mgBtn = document.getElementById('btn-minigame');
+  if (mgBtn) mgBtn.classList.toggle('has-tries', getMinigameTriesLeft() > 0);
+
   const rotBtn = document.getElementById('btn-auto-rotate');
   if (rotBtn) {
     rotBtn.classList.toggle('rotate-on', Boolean(state.autoRotate));
@@ -3196,6 +3478,15 @@ function updateHUD() {
 function renderStartingFiveStrip() {
   const strip = document.getElementById('starting-five-strip');
   const team = getTeamComputed();
+  const sysBar = document.getElementById('lineup-system-bar');
+  if (sysBar) {
+    const active = team.sysB?.activeSystems || [];
+    if (active.length > 0) {
+      sysBar.innerHTML = active.map(s => `<span class="sys-chip" style="border-color:${s.color}" title="${s.condText}：${s.desc}">${s.icon} ${s.name} · ${s.desc}</span>`).join('');
+    } else {
+      sysBar.innerHTML = `<span class="sys-chip muted">💡 搭配 3三分/3扣篮/均衡/双原创/双历史 可激活阵容体系加成</span>`;
+    }
+  }
   strip.innerHTML = '';
   team.members.forEach(m => {
     const pos = m.player.pos;
@@ -4511,6 +4802,34 @@ function bindEvents() {
     saveState();
     updateHUD();
     showToast(state.autoRotate ? '🔄 已开启自动轮换：体力低时自动派替补上场' : '⏸️ 已关闭自动轮换：将保持当前首发');
+  });
+
+  // v2.9.0 Opponent Matchup Pill & 3-Point Contest Mini-Game
+  const oppPillBtn = document.getElementById('opponent-court-pill');
+  if (oppPillBtn) oppPillBtn.addEventListener('click', () => {
+    const opp = getStageOpponent(state.stage);
+    if (!opp) return;
+    sound.playClick();
+    showToast(`🏟️ 对手：${opp.icon}${opp.name}（${opp.styleTag}）｜强点 ${opp.strongPos} (-12%) · 弱点 ${opp.weakPos} (+22%)`);
+  });
+
+  const mgOpenBtn = document.getElementById('btn-minigame');
+  if (mgOpenBtn) mgOpenBtn.addEventListener('click', () => openMinigameModal());
+  const mgCloseBtn = document.getElementById('btn-close-minigame');
+  if (mgCloseBtn) mgCloseBtn.addEventListener('click', () => closeMinigameModal());
+  const mgModalEl = document.getElementById('minigame-modal');
+  if (mgModalEl) mgModalEl.addEventListener('click', e => { if (e.target.id === 'minigame-modal') closeMinigameModal(); });
+  const mgActBtn = document.getElementById('btn-mg-action');
+  if (mgActBtn) mgActBtn.addEventListener('click', () => {
+    if (mgState.running) shootMinigameBall();
+    else startMinigameRound();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.code === 'Space' && !document.getElementById('minigame-modal')?.classList.contains('hidden')) {
+      e.preventDefault();
+      if (mgState.running) shootMinigameBall();
+      else if (getMinigameTriesLeft() > 0) startMinigameRound();
+    }
   });
 
   // Close SS cinema modal
