@@ -501,7 +501,7 @@ const FB_GEAR_PAL = {
   air:     { c1: '#7c2d12', c2: '#fb923c', glow: '#f97316' },
 };
 
-export function renderFullBodyGearSVG(player, gearObj = {}, zoneSeries = null) {
+export function renderFullBodyGearSVG(player, gearObj = {}, zoneSeries = null, setCount = 0) {
   const av = player.avatar || {};
   const skin = av.skin || '#d89b6b';
   const jersey = av.jersey || '#2563eb';
@@ -524,10 +524,41 @@ export function renderFullBodyGearSVG(player, gearObj = {}, zoneSeries = null) {
   const pShoes    = palOf('shoes');
 
   const auraCol = zoneSeries?.color || '#38bdf8';
-  const auraLayer = zoneSeries
-    ? `<ellipse cx="90" cy="122" rx="68" ry="96" fill="${auraCol}" opacity="0.14"/>
-       <ellipse cx="90" cy="212" rx="56" ry="12" fill="none" stroke="${auraCol}" stroke-width="3" stroke-dasharray="10 5" opacity="0.85"/>`
-    : `<ellipse cx="90" cy="212" rx="46" ry="9" fill="rgba(0,0,0,0.45)"/>`;
+  const sid = zoneSeries?.id || '';
+  const isUltimate = setCount >= 10;
+  const isSix = setCount >= 6;
+
+  // Dynamic, super-flashy Set Energy Aura behind the full-body player!
+  let auraLayer = `<ellipse cx="90" cy="212" rx="46" ry="9" fill="rgba(0,0,0,0.45)"/>`;
+  if (zoneSeries && setCount >= 2) {
+    const beamOpacity = isUltimate ? 0.34 : isSix ? 0.24 : 0.16;
+    const themeSparks = sid === 'mamba'
+      ? `<path d="M36 90 L48 72 L43 92 L54 78" fill="none" stroke="#fde047" stroke-width="2.5" stroke-linecap="round"/>
+         <path d="M144 90 L132 72 L137 92 L126 78" fill="none" stroke="#fde047" stroke-width="2.5" stroke-linecap="round"/>`
+      : sid === 'splash'
+      ? `<circle cx="38" cy="76" r="4.5" fill="#7dd3fc" opacity="0.9"/><circle cx="144" cy="84" r="5" fill="#38bdf8" opacity="0.85"/>
+         <circle cx="46" cy="148" r="3.5" fill="#e0f2fe" opacity="0.85"/><circle cx="136" cy="140" r="4" fill="#38bdf8" opacity="0.85"/>`
+      : sid === 'air'
+      ? `<path d="M26 116 Q46 84 62 104 Q44 126 26 116 Z" fill="#fb923c" opacity="0.45"/>
+         <path d="M154 116 Q134 84 118 104 Q136 126 154 116 Z" fill="#fb923c" opacity="0.45"/>`
+      : `<polygon points="90,26 146,58 146,166 90,198 34,166 34,58" fill="none" stroke="${auraCol}" stroke-width="2.2" stroke-dasharray="10 6" opacity="0.55"/>`;
+
+    auraLayer = `
+      <!-- Vertical Energy Pillar -->
+      <rect x="44" y="10" width="92" height="205" rx="46" fill="${auraCol}" opacity="${beamOpacity}"/>
+      <!-- Rotating Outer Halo Ring -->
+      <g class="fb-aura-spin">
+        <circle cx="90" cy="116" r="${isUltimate ? 78 : 68}" fill="none" stroke="${auraCol}" stroke-width="${isUltimate ? 3.5 : 2.5}" stroke-dasharray="14 8" opacity="0.8"/>
+        ${isSix ? `<circle cx="90" cy="116" r="56" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-dasharray="6 10" opacity="0.55"/>` : ''}
+      </g>
+      ${themeSparks}
+      <!-- Ground Energy Magic Circle -->
+      <ellipse cx="90" cy="212" rx="62" ry="13" fill="${auraCol}" opacity="0.22"/>
+      <ellipse cx="90" cy="212" rx="58" ry="12" fill="none" stroke="${auraCol}" stroke-width="3" stroke-dasharray="10 5" opacity="0.92"/>
+      ${isUltimate ? `<ellipse cx="90" cy="212" rx="70" ry="16" fill="none" stroke="#fef08a" stroke-width="2" stroke-dasharray="5 5" opacity="0.85"/>` : ''}
+      ${isUltimate ? `<text x="90" y="229" text-anchor="middle" fill="#fef08a" font-size="10" font-weight="900">👑 ${zoneSeries.name} · 终极神装</text>` : ''}
+    `;
+  }
 
   // Hair cap
   let hairSvg = '';

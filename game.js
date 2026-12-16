@@ -41,10 +41,11 @@ import { renderGearSVG } from './gearArt.js';
 import { sound } from './audio.js';
 
 const SAVE_KEY = 'legend_pack_league_v6_199_rare';
-const APP_VERSION = '3.0.3';
-const APP_BUILD = 2026121623;
+const APP_VERSION = '3.0.4';
+const APP_BUILD = 2026121624;
 const FALLBACK_CHANGELOG = [
-  '🔍 护具背包上方改为「全部 + 10 个护具部位」快捷筛选栏（带各部位实时数量），找护具、打造词条更高效！',
+  '🏀 场上 5 名动态球员实时穿戴全部 10 件护具：发带、护目镜、压缩内衬、护臂、护肘、护腕、护腰带、紧身护腿、护膝、战靴在球场上一目了然！',
+  '⚡ 四大套装激活特效全面升级：🐍曼巴金黑电弧法阵 / 💦水花冰蓝波纹光球 / 🛡️铁血绯红能量盾阵 / ⚡飞人烈焰光翼，场上与全身试衣间同步绽放！',
 ];
 
 let pendingUpdateInfo = null;
@@ -509,6 +510,8 @@ function getPlayerGearBonuses(playerId) {
       rules[gm.item.ruleType] = Math.max(rules[gm.item.ruleType] || 0, rv);
     }
   }
+  let bestSetSeries = null;
+  let bestSetCount = 0;
   for (const [sid, c] of Object.entries(counts)) {
     const s = GEAR_SERIES[sid];
     if (!s || !Array.isArray(s.tiers)) continue;
@@ -522,10 +525,11 @@ function getPlayerGearBonuses(playerId) {
     if (highestTier) {
       const isZone = c >= 4;
       if (isZone) zoneSeries = s;
+      if (c > bestSetCount) { bestSetCount = c; bestSetSeries = s; }
       activeSets.push({ series: s, count: c, need: highestTier.need, desc: highestTier.desc, isZone });
     }
   }
-  return { flatPower, pct, rules, activeSets, zoneSeries };
+  return { flatPower, pct, rules, activeSets, zoneSeries, bestSetSeries, bestSetCount };
 }
 
 function isPlayerOnCourt(playerId) {
@@ -641,7 +645,7 @@ function getPlayerStats(playerId, includeGlobal = true, previewLevel = null) {
   const gearUnlocked = basePower >= GEAR_UNLOCK_POWER;
   const gb = gearUnlocked
     ? getPlayerGearBonuses(playerId)
-    : { flatPower: 0, pct: { powerPct: 0, threeCash: 0, ruleBoost: 0, eliteBonus: 0, teamPowerPct: 0, teamHit: 0, teamSkill: 0, gearDropBonus: 0 }, rules: {}, activeSets: [], zoneSeries: null };
+    : { flatPower: 0, pct: { powerPct: 0, threeCash: 0, ruleBoost: 0, eliteBonus: 0, teamPowerPct: 0, teamHit: 0, teamSkill: 0, gearDropBonus: 0 }, rules: {}, activeSets: [], zoneSeries: null, bestSetSeries: null, bestSetCount: 0 };
 
   const power = Math.round((basePower + gb.flatPower) * (1 + (gb.pct.powerPct || 0)));
 
@@ -655,6 +659,8 @@ function getPlayerStats(playerId, includeGlobal = true, previewLevel = null) {
     pct: gb.pct,
     activeSets: gb.activeSets,
     zoneSeries: gb.zoneSeries,
+    bestSetSeries: gb.bestSetSeries,
+    bestSetCount: gb.bestSetCount || 0,
   };
 }
 
@@ -1589,6 +1595,8 @@ function fireNextPlayerShot(forcedIdx = null, isAssistBonus = false) {
   const startY = shotType === 'dunk' ? HOOP_Y + 20 : pState.y - 14;
   const trailColor = actor.stats.gradeObj.tier === 'ssr'
     ? '#f472b6'
+    : actor.stats.bestSetSeries && actor.stats.bestSetCount >= 4
+    ? actor.stats.bestSetSeries.color
     : (skillFired || isClutch || isMjGodMode || isKobeMambaTime)
     ? '#fde047'
     : shotType === 'three'
@@ -1741,8 +1749,8 @@ function fireNextPlayerShot(forcedIdx = null, isAssistBonus = false) {
           shootout.clutchCharge = Math.min(100, shootout.clutchCharge + baseCharge * (1 + (tb.clutchChargeMult || 0)));
         }
 
-        if (shotType === 'dunk' || putbackSaved) { sound.playDunk(); shakeCourt(); spawnParticles(HOOP_X, HOOP_Y, '#fb923c', 14); }
-        else { sound.playSwish(true); spawnParticles(HOOP_X, HOOP_Y, trailColor, 10); }
+        if (shotType === 'dunk' || putbackSaved) { sound.playDunk(); shakeCourt(); spawnParticles(HOOP_X, HOOP_Y, actor.stats.bestSetSeries?.color || '#fb923c', actor.stats.bestSetCount >= 6 ? 22 : 14); }
+        else { sound.playSwish(true); spawnParticles(HOOP_X, HOOP_Y, trailColor, actor.stats.bestSetCount >= 6 ? 18 : 10); }
 
         const isTrioShot = combo.trioActive && ['pf_lzc', 'sf_hhw', 'sg_hxy'].includes(actor.id);
         const popTxt = laodaoPutback
@@ -2052,7 +2060,11 @@ function drawShootoutCanvas(dt) {
   }
   drawList.sort((a, b) => a.py - b.py);
   for (const d of drawList) {
-    drawMiniShooter(d.px, d.py - d.lift, d.py, d.m.player, d.m.stats.gradeObj.tier, time, d.pose);
+    drawMiniShooter(
+      d.px, d.py - d.lift, d.py,
+      d.m.player, d.m.stats.gradeObj.tier, time, d.pose,
+      d.m.owned?.gear || null, d.m.stats.bestSetSeries || null, d.m.stats.bestSetCount || 0
+    );
   }
 
   // Live crisp pass trails between teammates
@@ -2146,11 +2158,89 @@ function drawBossDefender(x, y, groundY, isCaptain = false) {
   hctx.restore();
 }
 
-function drawMiniShooter(x, y, groundY, player, gradeTier = 'c', time = 0, pose = 'idle') {
+const COURT_GEAR_PAL = {
+  plain:   { c1: '#475569', c2: '#e2e8f0' },
+  mamba:   { c1: '#18181b', c2: '#fbbf24' },
+  splash:  { c1: '#0c4a6e', c2: '#38bdf8' },
+  dynasty: { c1: '#7f1d1d', c2: '#f472b6' },
+  air:     { c1: '#7c2d12', c2: '#fb923c' },
+};
+
+function drawMiniShooter(x, y, groundY, player, gradeTier = 'c', time = 0, pose = 'idle', gearObj = null, setSeries = null, setCount = 0) {
   hctx.save();
   // Ground shadow
   hctx.fillStyle = 'rgba(0,0,0,0.32)';
   hctx.beginPath(); hctx.ellipse(x, groundY + 12, 13, 4.2, 0, 0, Math.PI * 2); hctx.fill();
+
+  // === FLASHY SET ENERGY AURA ON COURT (2 / 4 / 6 / 10 PIECES) ===
+  if (setSeries && setCount >= 2) {
+    const sc = setSeries.color || '#fbbf24';
+    const sid = setSeries.id;
+    const pulse = 0.65 + Math.sin(time * 7) * 0.3;
+    hctx.save();
+    // Pulsing outer set aura ring on floor
+    hctx.strokeStyle = sc;
+    hctx.shadowColor = sc;
+    hctx.shadowBlur = setCount >= 6 ? 12 : 7;
+    hctx.lineWidth = setCount >= 6 ? 2.6 : 1.9;
+    hctx.setLineDash(setCount >= 4 ? [5, 3] : [3, 3]);
+    hctx.beginPath();
+    hctx.ellipse(x, groundY + 12, 20 + (setCount >= 6 ? 2.5 : 0), 8.2, 0, time * 2, time * 2 + Math.PI * 2);
+    hctx.stroke();
+    hctx.setLineDash([]);
+
+    // 4+ piece signature floating aura effects around the player!
+    if (setCount >= 4) {
+      if (sid === 'mamba') {
+        // Spinning golden Mamba energy arcs
+        for (let k = 0; k < 2; k++) {
+          const ang = time * 4.5 + k * Math.PI;
+          const ox = x + Math.cos(ang) * 14;
+          const oy = y - 2 + Math.sin(ang) * 10;
+          hctx.fillStyle = '#fde047';
+          hctx.beginPath(); hctx.arc(ox, oy, 2.2, 0, Math.PI * 2); hctx.fill();
+        }
+      } else if (sid === 'splash') {
+        // Orbiting cyan water droplets + ripple
+        const rWave = 14 + ((time * 18) % 10);
+        hctx.globalAlpha = Math.max(0, 1 - (rWave - 14) / 10) * 0.65;
+        hctx.beginPath(); hctx.ellipse(x, groundY + 12, rWave, rWave * 0.38, 0, 0, Math.PI * 2); hctx.stroke();
+        hctx.globalAlpha = 1;
+        const ang = time * 4.2;
+        hctx.fillStyle = '#7dd3fc';
+        hctx.beginPath(); hctx.arc(x + Math.cos(ang) * 13, y - 4 + Math.sin(ang) * 7, 2.2, 0, Math.PI * 2); hctx.fill();
+      } else if (sid === 'air') {
+        // Fiery wing trails behind shoulders
+        hctx.fillStyle = `rgba(251, 146, 60, ${0.42 * pulse})`;
+        hctx.beginPath(); hctx.moveTo(x - 8, y - 2); hctx.lineTo(x - 19, y - 9); hctx.lineTo(x - 14, y + 3); hctx.closePath(); hctx.fill();
+        hctx.beginPath(); hctx.moveTo(x + 8, y - 2); hctx.lineTo(x + 19, y - 9); hctx.lineTo(x + 14, y + 3); hctx.closePath(); hctx.fill();
+      } else {
+        // Dynasty hexagonal shield energy ring
+        hctx.strokeStyle = `rgba(244, 114, 182, ${0.65 * pulse})`;
+        hctx.lineWidth = 1.6;
+        hctx.beginPath();
+        for (let s = 0; s < 6; s++) {
+          const a = time * 1.4 + (s * Math.PI) / 3;
+          const hx = x + Math.cos(a) * 15;
+          const hy = y - 2 + Math.sin(a) * 14;
+          if (s === 0) hctx.moveTo(hx, hy); else hctx.lineTo(hx, hy);
+        }
+        hctx.closePath(); hctx.stroke();
+      }
+    }
+    // 10-piece Ultimate Full-Set vertical light pillar
+    if (setCount >= 10) {
+      const grad = hctx.createLinearGradient(x, y - 26, x, groundY + 12);
+      grad.addColorStop(0, 'rgba(255,255,255,0)');
+      grad.addColorStop(0.5, sc);
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      hctx.globalAlpha = 0.25 * pulse;
+      hctx.fillStyle = grad;
+      hctx.fillRect(x - 13, y - 24, 26, 38);
+      hctx.globalAlpha = 1;
+    }
+    hctx.restore();
+  }
 
   // Foot aura matching player's own grade border color
   hctx.save();
@@ -2171,55 +2261,110 @@ function drawMiniShooter(x, y, groundY, player, gradeTier = 'c', time = 0, pose 
   } else {
     hctx.strokeStyle = '#94a3b8'; hctx.lineWidth = 1.3;
   }
-  hctx.beginPath(); hctx.ellipse(x, groundY + 12, 16, 6, 0, 0, Math.PI * 2); hctx.stroke();
+  hctx.beginPath(); hctx.ellipse(x, groundY + 12, 15.5, 5.8, 0, 0, Math.PI * 2); hctx.stroke();
   hctx.restore();
 
   const av = player.avatar || {};
   const stride = pose === 'dunk' ? 3.5 : Math.sin(time * 9 + x) * 1.6;
+  const gPal = slot => {
+    const g = gearObj?.[slot];
+    return g ? (COURT_GEAR_PAL[g.seriesId] || COURT_GEAR_PAL.plain) : null;
+  };
+  const pHeadband = gPal('headband');
+  const pGoggles  = gPal('goggles');
+  const pShirt    = gPal('shirt');
+  const pSleeve   = gPal('sleeve');
+  const pElbow    = gPal('elbow');
+  const pWrist    = gPal('wrist');
+  const pWaist    = gPal('waist');
+  const pTights   = gPal('tights');
+  const pPad      = gPal('pad');
+  const pShoes    = gPal('shoes');
 
-  // Legs & sneakers
-  hctx.strokeStyle = av.skin || '#d89b6b'; hctx.lineWidth = 2.8; hctx.lineCap = 'round';
+  // Legs (or Compression Tights if equipped!)
+  hctx.strokeStyle = pTights ? pTights.c1 : (av.skin || '#d89b6b');
+  hctx.lineWidth = 3.2; hctx.lineCap = 'round';
   hctx.beginPath();
   hctx.moveTo(x - 3.5, y + 3); hctx.lineTo(x - 4 - stride * 0.5, y + 10);
   hctx.moveTo(x + 3.5, y + 3); hctx.lineTo(x + 4 + stride * 0.5, y + 10);
   hctx.stroke();
-  hctx.fillStyle = av.accent || '#fff';
-  hctx.fillRect(x - 6 - stride * 0.5, y + 9, 4.2, 2.4);
-  hctx.fillRect(x + 2 + stride * 0.5, y + 9, 4.2, 2.4);
+
+  // Knee Pads on court
+  if (pPad) {
+    hctx.fillStyle = pPad.c2; hctx.strokeStyle = pPad.c1; hctx.lineWidth = 1;
+    hctx.fillRect(x - 5.6 - stride * 0.25, y + 5.2, 3.6, 2.8);
+    hctx.fillRect(x + 2.0 + stride * 0.25, y + 5.2, 3.6, 2.8);
+  }
+
+  // Signature Sneakers on court
+  hctx.fillStyle = pShoes ? pShoes.c2 : (av.accent || '#fff');
+  hctx.strokeStyle = pShoes ? pShoes.c1 : '#090c18'; hctx.lineWidth = 1;
+  hctx.fillRect(x - 6.5 - stride * 0.5, y + 8.6, 4.8, 2.8);
+  hctx.fillRect(x + 1.8 + stride * 0.5, y + 8.6, 4.8, 2.8);
+  if (pShoes) {
+    hctx.strokeRect(x - 6.5 - stride * 0.5, y + 8.6, 4.8, 2.8);
+    hctx.strokeRect(x + 1.8 + stride * 0.5, y + 8.6, 4.8, 2.8);
+  }
+
+  // Compression Undershirt sleeves peeking under jersey
+  if (pShirt) {
+    hctx.strokeStyle = pShirt.c1; hctx.lineWidth = 3.6;
+    hctx.beginPath();
+    hctx.moveTo(x - 7, y - 4); hctx.lineTo(x - 10, y - 1);
+    hctx.moveTo(x + 7, y - 4); hctx.lineTo(x + 10, y - 1);
+    hctx.stroke();
+  }
 
   // Jersey torso
   hctx.fillStyle = av.jersey || '#2563eb';
   hctx.strokeStyle = '#090c18'; hctx.lineWidth = 2;
   hctx.beginPath(); hctx.roundRect(x - 8, y - 6, 16, 11.5, 4); hctx.fill(); hctx.stroke();
+  if (pShirt) {
+    hctx.strokeStyle = pShirt.c2; hctx.lineWidth = 1.4;
+    hctx.beginPath(); hctx.arc(x, y - 5.5, 3.2, 0.1 * Math.PI, 0.9 * Math.PI); hctx.stroke();
+  }
+  // Waist Belt on court
+  if (pWaist) {
+    hctx.fillStyle = pWaist.c1; hctx.fillRect(x - 8, y + 2.8, 16, 2.6);
+    hctx.fillStyle = pWaist.c2; hctx.fillRect(x - 2.2, y + 2.5, 4.4, 3.1);
+  }
   // Jersey number
   hctx.fillStyle = av.accent || '#fff';
   hctx.font = '900 7.2px Impact, sans-serif'; hctx.textAlign = 'center';
-  hctx.fillText(`#${player.num}`, x, y + 2.5);
+  hctx.fillText(`#${player.num}`, x, y + 2.0);
 
-  // Animated arms (dribble / jump-shot release / dunk slam)
+  // Animated arms (with Right Shooter Sleeve, Left Elbow Pad & Wristbands!)
+  const db = pose === 'dribble' ? Math.abs(Math.sin(time * 14)) * 5 : 0;
+  const lHandX = pose === 'shoot' || pose === 'dunk' ? x - 10 : x - 10.5;
+  const lHandY = pose === 'shoot' || pose === 'dunk' ? y - 12 : y + 2;
+  const rHandX = pose === 'shoot' || pose === 'dunk' ? x + 9.5 : x + 11;
+  const rHandY = pose === 'shoot' || pose === 'dunk' ? y - (pose === 'dunk' ? 16 : 13) : y + 1 + db * 0.4;
+
+  // Left arm (skin) + Elbow Pad
   hctx.strokeStyle = av.skin || '#d89b6b'; hctx.lineWidth = 2.5;
-  if (pose === 'shoot' || pose === 'dunk') {
-    hctx.beginPath();
-    hctx.moveTo(x - 7.5, y - 3.5); hctx.lineTo(x - 10, y - 12);
-    hctx.moveTo(x + 7.5, y - 3.5); hctx.lineTo(x + 9.5, y - (pose === 'dunk' ? 16 : 13));
-    hctx.stroke();
-  } else {
-    const db = pose === 'dribble' ? Math.abs(Math.sin(time * 14)) * 5 : 0;
-    hctx.beginPath();
-    hctx.moveTo(x - 7.5, y - 3); hctx.lineTo(x - 10.5, y + 2);
-    hctx.moveTo(x + 7.5, y - 3); hctx.lineTo(x + 11, y + 1 + db * 0.4);
-    hctx.stroke();
-    if (pose === 'dribble') {
-      hctx.fillStyle = '#f97316'; hctx.strokeStyle = '#090c18'; hctx.lineWidth = 1.2;
-      hctx.beginPath(); hctx.arc(x + 12, y + 5 + db, 3.6, 0, Math.PI * 2); hctx.fill(); hctx.stroke();
-    }
+  hctx.beginPath(); hctx.moveTo(x - 7.5, y - 3.5); hctx.lineTo(lHandX, lHandY); hctx.stroke();
+  if (pElbow) {
+    hctx.fillStyle = pElbow.c2; hctx.strokeStyle = pElbow.c1; hctx.lineWidth = 1.1;
+    hctx.beginPath(); hctx.arc((x - 7.5 + lHandX) / 2, (y - 3.5 + lHandY) / 2, 2.3, 0, Math.PI * 2); hctx.fill(); hctx.stroke();
+  }
+  // Right arm (Shooter Sleeve if equipped!)
+  hctx.strokeStyle = pSleeve ? pSleeve.c2 : (av.skin || '#d89b6b'); hctx.lineWidth = pSleeve ? 3.0 : 2.5;
+  hctx.beginPath(); hctx.moveTo(x + 7.5, y - 3.5); hctx.lineTo(rHandX, rHandY); hctx.stroke();
+  // Wristbands on both wrists
+  if (pWrist) {
+    hctx.fillStyle = pWrist.c2;
+    hctx.beginPath(); hctx.arc(lHandX, lHandY, 1.9, 0, Math.PI * 2); hctx.arc(rHandX, rHandY, 1.9, 0, Math.PI * 2); hctx.fill();
+  }
+  if (pose === 'dribble') {
+    hctx.fillStyle = '#f97316'; hctx.strokeStyle = '#090c18'; hctx.lineWidth = 1.2;
+    hctx.beginPath(); hctx.arc(x + 12, y + 5 + db, 3.6, 0, Math.PI * 2); hctx.fill(); hctx.stroke();
   }
 
   // Head
   hctx.fillStyle = av.skin || '#d89b6b'; hctx.strokeStyle = '#090c18'; hctx.lineWidth = 1.6;
   hctx.beginPath(); hctx.arc(x, y - 11, 6.2, 0, Math.PI * 2); hctx.fill(); hctx.stroke();
 
-  // Hair / Headband / Crown / Glasses details
+  // Hair
   if (av.hair && av.hair !== 'bald') {
     hctx.fillStyle = av.hairColor || '#111';
     if (av.hair === 'afro') {
@@ -2228,15 +2373,23 @@ function drawMiniShooter(x, y, groundY, player, gradeTier = 'c', time = 0, pose 
       hctx.beginPath(); hctx.arc(x, y - 12.2, 6.1, Math.PI * 1.05, Math.PI * 1.95); hctx.fill();
     }
   }
-  if (av.acc === 'headband') {
+  // Equipped Headband (overrides default headband with glowing set color!)
+  if (pHeadband) {
+    hctx.fillStyle = pHeadband.c1; hctx.fillRect(x - 6, y - 15, 12, 2.6);
+    hctx.fillStyle = pHeadband.c2; hctx.fillRect(x - 1.8, y - 15, 3.6, 2.6);
+  } else if (av.acc === 'headband') {
     hctx.fillStyle = av.accent || '#f8fafc';
     hctx.fillRect(x - 5.6, y - 14.2, 11.2, 2.2);
   } else if (av.acc === 'crown') {
     hctx.fillStyle = '#fbbf24';
     hctx.beginPath(); hctx.moveTo(x - 4.5, y - 16.5); hctx.lineTo(x - 2.5, y - 20.5); hctx.lineTo(x, y - 18); hctx.lineTo(x + 2.5, y - 20.5); hctx.lineTo(x + 4.5, y - 16.5); hctx.closePath(); hctx.fill();
   }
-  // Eyes / Glasses
-  if (av.acc === 'glasses') {
+  // Equipped Sports Goggles OR Eyes/Glasses
+  if (pGoggles) {
+    hctx.fillStyle = pGoggles.c2; hctx.strokeStyle = pGoggles.c1; hctx.lineWidth = 1.1;
+    hctx.fillRect(x - 5.2, y - 12.6, 4.4, 2.6); hctx.strokeRect(x - 5.2, y - 12.6, 4.4, 2.6);
+    hctx.fillRect(x + 0.8, y - 12.6, 4.4, 2.6); hctx.strokeRect(x + 0.8, y - 12.6, 4.4, 2.6);
+  } else if (av.acc === 'glasses') {
     hctx.strokeStyle = '#111'; hctx.lineWidth = 1.1;
     hctx.strokeRect(x - 4.4, y - 12.4, 3.5, 2.4); hctx.strokeRect(x + 0.9, y - 12.4, 3.5, 2.4);
   } else {
@@ -2248,12 +2401,12 @@ function drawMiniShooter(x, y, groundY, player, gradeTier = 'c', time = 0, pose 
     hctx.beginPath(); hctx.arc(x, y - 7.5, av.acc === 'bigbeard' ? 4.4 : 3.2, 0, Math.PI); hctx.fill();
   }
 
-  // Player name plate
+  // Player name plate (with set icon when 4+ set is active!)
   hctx.font = '800 8.5px "PingFang SC", sans-serif';
   hctx.strokeStyle = '#090c18'; hctx.lineWidth = 2.6;
-  const sn = player.name.split('·')[0];
+  const sn = (setSeries && setCount >= 4 ? setSeries.icon : '') + player.name.split('·')[0];
   hctx.strokeText(sn, x, groundY + 21);
-  hctx.fillStyle = '#f8fafc';
+  hctx.fillStyle = setSeries && setCount >= 4 ? setSeries.color : '#f8fafc';
   hctx.fillText(sn, x, groundY + 21);
   hctx.restore();
 }
@@ -3602,9 +3755,11 @@ function renderGearModal() {
   document.getElementById('gs-name').textContent = `${p.name} · 穿戴 ${eqCount}/10`;
   document.getElementById('gs-sub').textContent = `能力值 ${formatPower(st.power)}${st.zoneSeries ? ` · ${st.zoneSeries.icon}${st.zoneSeries.name}` : ''}`;
 
-  // Live full-body visual paper-doll wearing all equipped gear!
+  // Live full-body visual paper-doll wearing all equipped gear + flashy set aura!
   const fbEl = document.getElementById('gs-fullbody');
-  if (fbEl) fbEl.innerHTML = renderFullBodyGearSVG(p, owned.gear, st.zoneSeries);
+  if (fbEl) fbEl.innerHTML = renderFullBodyGearSVG(p, owned.gear, st.bestSetSeries || st.zoneSeries, st.bestSetCount || 0);
+  const pdStage = document.querySelector('#gear-modal .paperdoll-stage');
+  if (pdStage) pdStage.classList.toggle('set-lit', (st.bestSetCount || 0) >= 2);
 
   const leftCol = document.getElementById('gs-slots-left');
   const rightCol = document.getElementById('gs-slots-right');
