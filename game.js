@@ -41,12 +41,10 @@ import { renderGearSVG } from './gearArt.js';
 import { sound } from './audio.js';
 
 const SAVE_KEY = 'legend_pack_league_v6_199_rare';
-const APP_VERSION = '3.0.0';
-const APP_BUILD = 2026121620;
+const APP_VERSION = '3.0.1';
+const APP_BUILD = 2026121621;
 const FALLBACK_CHANGELOG = [
-  '🎽 v3.0.0 完整 10 部位可视化穿戴护具系统上线！新增发带、护目镜、压缩内衬、护臂、护肘、护腕、护腰带、紧身护腿、护膝、战靴共 10 种护具！',
-  '🧍 球星全身试衣间实时穿戴：打开任意球星配装页，可直观看到球员从头到脚穿戴的所有护具与套装流光，支持「⚡ 一键最优穿戴」！',
-  '🔥 四大传奇套装（🐍曼巴套 / 💦水花套 / 🛡️铁血套 / ⚡飞人套）全面支持 2 / 4 / 6 / 10 件套多档特效，10 件满套激活终极神装光环！',
+  '🛠️ 修复配装页当背包暂无同部位空闲护具时，点击已穿戴护具的「🔨 打造」和「卸下」按钮无响应的问题',
 ];
 
 let pendingUpdateInfo = null;
@@ -3654,7 +3652,10 @@ function renderGearModal() {
 
   const cands = state.gearBag.filter(g => g.slotId === slotId).sort((a, b) => b.tier - a.tier || (GEAR_SERIES[b.seriesId] ? 1 : 0) - (GEAR_SERIES[a.seriesId] ? 1 : 0));
   if (cands.length === 0) {
-    list.innerHTML += `<div class="gear-empty">暂无空闲【${GEAR_SLOTS.find(x => x.id === slotId).short}】（打完精英关必掉护具）</div>`;
+    const empty = document.createElement('div');
+    empty.className = 'gear-empty';
+    empty.textContent = `暂无空闲【${GEAR_SLOTS.find(x => x.id === slotId).short}】（打完精英关必掉护具）`;
+    list.appendChild(empty);
   } else {
     cands.forEach(g => {
       const gm = getGearDisplayMeta(g);
