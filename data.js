@@ -688,22 +688,35 @@ export const OPPONENT_TEAMS = [
 export const LINEUP_SYSTEMS = [
   {
     id: 'sys_five_out', name: '五外炮轰', icon: '💦', color: '#38bdf8',
-    condText: '首发 ≥3 名三分手',
+    condText: '首发 5 人中至少有 3 名「三分」风格球星',
     desc: '全队三分得分 +25% · 出手速度 +12%',
+    progress: members => {
+      const n = members.filter(m => m.player.style === 'three').length;
+      return { cur: n, need: 3, text: `三分风格 ${n}/3` };
+    },
     check: members => members.filter(m => m.player.style === 'three').length >= 3,
     effect: { threeScore: 0.25, speedBonus: 0.12 },
   },
   {
     id: 'sys_lob_city', name: '暴力空接', icon: '💪', color: '#fb923c',
-    condText: '首发 ≥3 名扣将',
+    condText: '首发 5 人中至少有 3 名「扣篮」风格球星',
     desc: '全队扣篮得分 +32% · 打铁 20% 概率保连',
+    progress: members => {
+      const n = members.filter(m => m.player.style === 'dunk').length;
+      return { cur: n, need: 3, text: `扣篮风格 ${n}/3` };
+    },
     check: members => members.filter(m => m.player.style === 'dunk').length >= 3,
     effect: { dunkScore: 0.32, keepStreak: 0.20 },
   },
   {
     id: 'sys_balanced', name: '均衡全能', icon: '⚖️', color: '#4ade80',
-    condText: '三分/扣篮/均衡各 ≥1 人',
+    condText: '首发中同时包含「三分」「扣篮」「均衡」3 种风格各至少 1 人',
     desc: '全队能力值 +14% · 命中率 +6%',
+    progress: members => {
+      const s = new Set(members.map(m => m.player.style));
+      const n = (s.has('three') ? 1 : 0) + (s.has('dunk') ? 1 : 0) + (s.has('balanced') ? 1 : 0);
+      return { cur: n, need: 3, text: `风格种类 ${n}/3` };
+    },
     check: members => {
       const s = new Set(members.map(m => m.player.style));
       return s.has('three') && s.has('dunk') && s.has('balanced');
@@ -712,15 +725,23 @@ export const LINEUP_SYSTEMS = [
   },
   {
     id: 'sys_street', name: '街头风暴', icon: '🌟', color: '#34d399',
-    condText: '首发 ≥2 名原创球星',
-    desc: '全队钞票收益 +25% · 绝技触发 +12%',
+    condText: '首发 5 人中至少有 2 名「原创」球星（左上角带原创标）',
+    desc: '全队钞票收益 +25% · 绝技触发率 +12%',
+    progress: members => {
+      const n = members.filter(m => m.player.era === 'original').length;
+      return { cur: n, need: 2, text: `原创球星 ${n}/2` };
+    },
     check: members => members.filter(m => m.player.era === 'original').length >= 2,
     effect: { cashMult: 0.25, skillChance: 0.12 },
   },
   {
     id: 'sys_dynasty', name: '传奇王朝', icon: '🏛️', color: '#fbbf24',
-    condText: '首发 ≥2 名历史传奇',
+    condText: '首发 5 人中至少有 2 名「历史传奇」球星（乔丹/科比/奥尼尔等）',
     desc: '精英关得分 +30% · 全队能力值 +12%',
+    progress: members => {
+      const n = members.filter(m => m.player.era === 'legend').length;
+      return { cur: n, need: 2, text: `历史球星 ${n}/2` };
+    },
     check: members => members.filter(m => m.player.era === 'legend').length >= 2,
     effect: { eliteScore: 0.30, teamPowerPct: 0.12 },
   },

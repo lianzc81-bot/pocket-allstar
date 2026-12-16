@@ -70,8 +70,8 @@
     <main class="bottom-workspace">
       <!-- TAB 1: 阵容 -->
       <div class="tab-content active" id="tab-lineup">
-        <div class="lineup-system-bar" id="lineup-system-bar"></div>
         <div class="starting-five-strip" id="starting-five-strip"></div>
+        <div class="lineup-system-bar" id="lineup-system-bar" title="点击查看全部五大阵容体系条件与效果"></div>
 
         <div class="toolbar-row">
           <div class="toolbar-left">
@@ -541,6 +541,18 @@
         </div>
         <div class="mg-result-box hidden" id="mg-result-box"></div>
         <button class="big-btn primary mg-shoot-btn" id="btn-mg-action">🏀 开始三分大赛（免费）</button>
+      </div>
+    </div>
+
+    <!-- MODAL 13: All 5 Lineup Systems Guide & Live Status -->
+    <div class="modal-backdrop hidden" id="system-modal">
+      <div class="detail-sheet system-sheet">
+        <div class="detail-head">
+          <span class="sec-title">🔥 五大阵容体系说明</span>
+          <button class="mini-icon-btn" id="btn-close-system">✕</button>
+        </div>
+        <div class="sys-comp-box" id="sys-comp-box"></div>
+        <div class="sys-cards-list" id="sys-cards-list"></div>
       </div>
     </div>
 

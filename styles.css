@@ -3244,25 +3244,140 @@ body {
 
 .lineup-system-bar {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0 2px;
+  padding: 5px 9px;
+  background: rgba(15, 23, 46, 0.85);
+  border: 1.5px solid rgba(148, 163, 184, 0.25);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.lineup-system-bar:active { transform: scale(0.99); }
+.lineup-system-bar.has-active {
+  border-color: rgba(251, 191, 36, 0.5);
+  background: linear-gradient(90deg, rgba(22, 33, 62, 0.95), rgba(30, 41, 75, 0.9));
+}
+.sys-bar-left {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 5px;
-  margin-bottom: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.sys-bar-label {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #94a3b8;
+  white-space: nowrap;
 }
 .sys-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
+  gap: 3px;
+  padding: 2px 7px;
   border-radius: 99px;
   font-size: 10.5px;
   font-weight: 900;
-  background: rgba(22, 31, 58, 0.9);
+  background: rgba(22, 31, 58, 0.95);
   border: 1.5px solid rgba(148, 163, 184, 0.35);
   color: #f8fafc;
+  white-space: nowrap;
 }
 .sys-chip.muted {
-  opacity: 0.7;
+  opacity: 0.78;
   color: #94a3b8;
+  border-style: dashed;
+}
+.sys-info-btn {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid #fbbf24;
+  background: rgba(251, 191, 36, 0.18);
+  color: #fde047;
+  font-size: 12px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+/* Lineup Systems Inspector Modal */
+.system-sheet {
+  max-width: 400px;
+  max-height: 86dvh;
+  overflow-y: auto;
+}
+.sys-comp-box {
+  background: rgba(11, 17, 35, 0.8);
+  border: 1.5px solid rgba(56, 189, 248, 0.35);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #cbd5e1;
+  line-height: 1.5;
+  text-align: center;
+}
+.sys-comp-box b { color: #fde047; }
+.sys-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sys-card {
+  background: var(--bg-card);
+  border: 2px solid #293658;
+  border-radius: 12px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sys-card.active {
+  background: linear-gradient(135deg, rgba(22, 101, 52, 0.3), rgba(27, 38, 70, 0.95));
+  box-shadow: 0 0 10px rgba(74, 222, 128, 0.2);
+}
+.sys-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.sys-card-name {
+  font-size: 13px;
+  font-weight: 900;
+  color: #f8fafc;
+}
+.sys-card-status {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.8);
+  color: #94a3b8;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+}
+.sys-card-status.lit {
+  background: rgba(34, 197, 94, 0.2);
+  color: #4ade80;
+  border-color: #22c55e;
+}
+.sys-card-cond {
+  font-size: 11px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+.sys-card-eff {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #fde047;
 }
 
 /* 3-Point Contest Mini-Game */

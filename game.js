@@ -38,12 +38,11 @@ import { renderGearSVG } from './gearArt.js';
 import { sound } from './audio.js';
 
 const SAVE_KEY = 'legend_pack_league_v6_199_rare';
-const APP_VERSION = '2.9.0';
-const APP_BUILD = 2026121609;
+const APP_VERSION = '2.9.1';
+const APP_BUILD = 2026121610;
 const FALLBACK_CHANGELOG = [
-  '🎯 全明星三分大赛小游戏上线：15球花球节奏手感条，每天免费挑战 3 次，赢海量钞票、抽卡券与稀世护具！',
-  '🏟️ NBA 30 队对位系统：普通关轮番迎战 30 支球队，每队拥有强点封锁与弱点突破口（弱点位置得分 +22%）',
-  '🔥 阵容体系加成：根据当前首发自动激活「五外炮轰 / 暴力空接 / 均衡全能 / 街头风暴 / 传奇王朝」五大体系光环！',
+  '🔥 优化「五大阵容体系」显示位置：移至首发五虎卡片正下方，以单行紧凑状态条呈现，不遮挡首发视野',
+  '❗ 新增体系详情弹窗：点击状态条或右侧「!」即可查看当前首发风格统计，以及全部 5 个体系的触发条件、实时进度与加成效果',
 ];
 
 let pendingUpdateInfo = null;
@@ -3475,17 +3474,66 @@ function updateHUD() {
   refreshRosterUpgradeButtons();
 }
 
+function renderLineupSystemModal() {
+  const team = getTeamComputed();
+  const members = team.members;
+  const threeCnt = members.filter(m => m.player.style === 'three').length;
+  const dunkCnt = members.filter(m => m.player.style === 'dunk').length;
+  const balCnt = members.filter(m => m.player.style === 'balanced').length;
+  const origCnt = members.filter(m => m.player.era === 'original').length;
+  const actCnt = members.filter(m => m.player.era === 'active').length;
+  const legCnt = members.filter(m => m.player.era === 'legend').length;
+
+  const compBox = document.getElementById('sys-comp-box');
+  if (compBox) {
+    compBox.innerHTML = `
+      <div>当前首发风格：<b>三分 ${threeCnt}</b> · <b>扣篮 ${dunkCnt}</b> · <b>均衡 ${balCnt}</b></div>
+      <div>当前首发时代：<b>原创 ${origCnt}</b> · <b>现役 ${actCnt}</b> · <b>历史 ${legCnt}</b>（可同时叠加多个体系）</div>
+    `;
+  }
+
+  const list = document.getElementById('sys-cards-list');
+  if (list) {
+    list.innerHTML = LINEUP_SYSTEMS.map(sys => {
+      const lit = sys.check(members);
+      const prog = sys.progress ? sys.progress(members) : { text: '' };
+      return `
+        <div class="sys-card ${lit ? 'active' : ''}" style="${lit ? `border-color:${sys.color}` : ''}">
+          <div class="sys-card-head">
+            <span class="sys-card-name">${sys.icon} ${sys.name}</span>
+            <span class="sys-card-status ${lit ? 'lit' : ''}">${lit ? '✅ 已激活' : prog.text || '未激活'}</span>
+          </div>
+          <div class="sys-card-cond">条件：${sys.condText}</div>
+          <div class="sys-card-eff">效果：${sys.desc}</div>
+        </div>
+      `;
+    }).join('');
+  }
+}
+
+function openLineupSystemModal() {
+  sound.playClick();
+  renderLineupSystemModal();
+  document.getElementById('system-modal').classList.remove('hidden');
+}
+
 function renderStartingFiveStrip() {
   const strip = document.getElementById('starting-five-strip');
   const team = getTeamComputed();
   const sysBar = document.getElementById('lineup-system-bar');
   if (sysBar) {
     const active = team.sysB?.activeSystems || [];
-    if (active.length > 0) {
-      sysBar.innerHTML = active.map(s => `<span class="sys-chip" style="border-color:${s.color}" title="${s.condText}：${s.desc}">${s.icon} ${s.name} · ${s.desc}</span>`).join('');
-    } else {
-      sysBar.innerHTML = `<span class="sys-chip muted">💡 搭配 3三分/3扣篮/均衡/双原创/双历史 可激活阵容体系加成</span>`;
-    }
+    sysBar.classList.toggle('has-active', active.length > 0);
+    const chipsHtml = active.length > 0
+      ? active.map(s => `<span class="sys-chip" style="border-color:${s.color}">${s.icon} ${s.name}</span>`).join('')
+      : `<span class="sys-chip muted">未激活（点击查看 5 大体系条件）</span>`;
+    sysBar.innerHTML = `
+      <div class="sys-bar-left">
+        <span class="sys-bar-label">🔥 体系</span>
+        ${chipsHtml}
+      </div>
+      <button type="button" class="sys-info-btn" aria-label="查看全部阵容体系">!</button>
+    `;
   }
   strip.innerHTML = '';
   team.members.forEach(m => {
@@ -4812,6 +4860,13 @@ function bindEvents() {
     sound.playClick();
     showToast(`🏟️ 对手：${opp.icon}${opp.name}（${opp.styleTag}）｜强点 ${opp.strongPos} (-12%) · 弱点 ${opp.weakPos} (+22%)`);
   });
+
+  const sysBarEl = document.getElementById('lineup-system-bar');
+  if (sysBarEl) sysBarEl.addEventListener('click', () => openLineupSystemModal());
+  const closeSysBtn = document.getElementById('btn-close-system');
+  if (closeSysBtn) closeSysBtn.addEventListener('click', () => { sound.playClick(); document.getElementById('system-modal').classList.add('hidden'); });
+  const sysModalEl = document.getElementById('system-modal');
+  if (sysModalEl) sysModalEl.addEventListener('click', e => { if (e.target.id === 'system-modal') sysModalEl.classList.add('hidden'); });
 
   const mgOpenBtn = document.getElementById('btn-minigame');
   if (mgOpenBtn) mgOpenBtn.addEventListener('click', () => openMinigameModal());
