@@ -38,12 +38,12 @@ import { renderGearSVG } from './gearArt.js';
 import { sound } from './audio.js';
 
 const SAVE_KEY = 'legend_pack_league_v6_199_rare';
-const APP_VERSION = '2.9.2';
-const APP_BUILD = 2026121611;
+const APP_VERSION = '2.9.3';
+const APP_BUILD = 2026121612;
 const FALLBACK_CHANGELOG = [
-  '⚡ 一键上阵智能升级：按「无损继承等级后的预计战力」推荐最强球星，新抽的 1 级 S 超巨也能自动继承主力等级直接上阵！',
-  '🛡️ 护具词条保护 & 机制修复：一键打造默认跳过已带 水花/铁血/曼巴 词条的护具；统一 4x 倍速下关键时刻计时；球星绝技触发改为真正的 100% 必中',
-  '📊 精英关失败战报 + 📋 3 套阵容预设（挂机/推图/精英）：精英关超时自动弹出详细战报与克制建议，阵容页支持一键切换 3 套预设！',
+  '🏀 动态半场球场全面升级：5名球星拥有身体/发型/球衣/运球与跑位动作，扣篮冲向篮筐触发篮筐震动，传球连线、流光抛物线与精英关红衣防守阵全面实装！',
+  '🔥 12位核心球星真正拥有专属机制：库里连中三分翻倍、詹姆斯5秒全队统帅光环、科比精英关最后5秒×2、奥尼尔无视内线封锁、约基奇传球触发队友额外进攻、乔丹连击进入神之领域！',
+  '🌟 原创三巨头专属绝技实装：老刀（任意队友打铁45%飞身摘板补扣）、老胡（二中神射连击+2）、老霍（控球加速关键时刻蓄能+全队回体）！',
 ];
 
 let pendingUpdateInfo = null;
@@ -1413,6 +1413,19 @@ const shootout = {
   brickShields: 0,
   makesSinceShield: 0,
   playerJump: [0, 0, 0, 0, 0],
+  playerPos: SHOOTER_SPOTS.map((s, i) => ({ x: s.x, y: s.y, driveT: 0, driveFromX: s.x, driveFromY: s.y, phase: i * 1.3 })),
+  ballHolder: 0,
+  passes: [],
+  rimFlex: 0,
+  ssrFlash: 0,
+  lebronAuraTimer: 0,
+  curryThreeStreak: 0,
+  wembyShotCount: 0,
+  defenders: [
+    { x: 178, y: 66, jump: 0 },
+    { x: 242, y: 66, jump: 0 },
+    { x: 210, y: 90, jump: 0 },
+  ],
   balls: [],
   netSwish: 0,
   clutchCharge: 0,
@@ -1491,7 +1504,7 @@ function dropRareGearCard(stageNum, hasDynastyZone, isEliteReward = false) {
   renderGearTab();
 }
 
-function fireNextPlayerShot() {
+function fireNextPlayerShot(forcedIdx = null, isAssistBonus = false) {
   const team = getTeamComputed();
   const cfg = getStageConfig(state.stage);
   const combo = getComboBonuses();
@@ -1499,61 +1512,132 @@ function fireNextPlayerShot() {
   const sysB = team.sysB || {};
   const opp = getStageOpponent(state.stage);
 
-  const idx = shootout.nextShooterIdx % 5;
-  shootout.nextShooterIdx = (shootout.nextShooterIdx + 1) % 5;
+  const prevHolder = shootout.ballHolder;
+  const idx = forcedIdx != null ? (forcedIdx % 5) : (shootout.nextShooterIdx % 5);
+  if (forcedIdx == null) shootout.nextShooterIdx = (shootout.nextShooterIdx + 1) % 5;
+  shootout.ballHolder = idx;
 
   const actor = team.members[idx];
-  const spot = SHOOTER_SPOTS[idx];
+  const pState = shootout.playerPos[idx] || { x: SHOOTER_SPOTS[idx].x, y: SHOOTER_SPOTS[idx].y };
+  const prevPos = shootout.playerPos[prevHolder] || SHOOTER_SPOTS[prevHolder] || pState;
   const rules = actor.stats.rules || {};
   const ruleBoost = (actor.stats.pct?.ruleBoost || 0) + (tb.ruleBoost || 0);
 
-  // Stamina drain & fatigue modifier
+  // Visual pass arc from previous ball handler to current shooter
+  if (prevHolder !== idx) {
+    shootout.passes.push({
+      sx: prevPos.x, sy: prevPos.y - 10,
+      ex: pState.x, ey: pState.y - 10,
+      t: 0, dur: 0.18,
+      color: isAssistBonus ? '#fde047' : '#fb923c',
+    });
+  }
+
+  // Stamina drain & fatigue modifier (skip drain on Jokic free assist bonus!)
   const actorStamina = getPlayerStamina(actor.id);
   const stMod = getStaminaModifiers(actorStamina);
-  const drain = Math.max(1.0, 3.0 * (1 + (tb.staminaDrainMult || 0)));
-  setPlayerStamina(actor.id, actorStamina - drain);
-  if (getPlayerStamina(actor.id) < 25) tryAutoRotatePosition(actor.player.pos, false);
+  if (!isAssistBonus) {
+    const drain = Math.max(1.0, 3.0 * (1 + (tb.staminaDrainMult || 0)));
+    setPlayerStamina(actor.id, actorStamina - drain);
+    if (getPlayerStamina(actor.id) < 25) tryAutoRotatePosition(actor.player.pos, false);
+  }
+
+  // Signature passive: 老霍 (sg_hxy) charges team Clutch Time +6% on every shot
+  if (actor.id === 'sg_hxy' && shootout.clutchTimer <= 0) {
+    shootout.clutchCharge = Math.min(100, shootout.clutchCharge + 6);
+  }
+  // Signature passive: 文班亚马 (c_wemby) generates +1 free brick shield every 3 shots
+  if (actor.id === 'c_wemby') {
+    shootout.wembyShotCount = (shootout.wembyShotCount || 0) + 1;
+    if (shootout.wembyShotCount >= 3) {
+      shootout.wembyShotCount = 0;
+      if (shootout.brickShields < 4) {
+        shootout.brickShields += 1;
+        spawnPopup(pState.x, pState.y - 26, '👽长臂护盾+1', '#38bdf8');
+      }
+    }
+  }
 
   const aceMember = [...team.members].sort((a, b) => b.eff.power - a.eff.power)[0];
   const isAce = aceMember && aceMember.id === actor.id;
-
-  shootout.playerJump[idx] = 1.0;
 
   let threeProb = actor.player.style === 'three' ? 0.78 : actor.player.style === 'dunk' ? 0.22 : 0.50;
   if (rules.force_three) threeProb = Math.max(threeProb, 0.85);
   if (tb.threeProb) threeProb = Math.max(0.1, Math.min(0.95, threeProb + tb.threeProb));
   const shotType = Math.random() < threeProb ? 'three' : 'dunk';
 
-  // Smooth accuracy scaling for uncapped Power + strategic bonuses + Tactic + Stamina + Elite Boss modifier
+  // Animate jump shot OR rim-attacking dunk drive!
+  if (shotType === 'dunk') {
+    pState.driveFromX = pState.x;
+    pState.driveFromY = pState.y;
+    pState.driveT = 1.0;
+  } else {
+    shootout.playerJump[idx] = 1.0;
+  }
+  if (cfg.isBoss && shootout.defenders) {
+    shootout.defenders.forEach(d => { if (Math.random() < 0.65) d.jump = 0.85; });
+  }
+
+  // Signature checks
+  const isMjGodMode = actor.id === 'sg_mj' && shootout.streak >= 5;
+  const isKobeMambaTime = actor.id === 'sg_kobe' && cfg.isBoss && shootout.timeLeft <= 5;
+  const isKdIgnorePen = actor.id === 'sf_kd';
+  const lebronAuraActive = shootout.lebronAuraTimer > 0;
+
   const pressure = Math.min(0.15, shootout.streak * 0.009);
   const powerAcc = Math.min(0.22, Math.log2(1 + actor.eff.power / 40) * 0.042);
-  const bossHitDelta = cfg.isBoss && cfg.boss ? (cfg.boss.hitDelta || 0) : 0;
-  let hitChance = 0.64 + powerAcc + (combo.hitBonus || 0) + (team.teamHit || 0) + (tb.hitDelta || 0) + (sysB.hitDelta || 0) + stMod.hitDelta + bossHitDelta - pressure;
+  const rawBossHit = cfg.isBoss && cfg.boss ? (cfg.boss.hitDelta || 0) : 0;
+  const effBossHit = isKdIgnorePen ? Math.max(0, rawBossHit) : rawBossHit;
+  const effStamHit = isKdIgnorePen ? Math.max(0, stMod.hitDelta) : stMod.hitDelta;
+  let hitChance = 0.64 + powerAcc + (combo.hitBonus || 0) + (team.teamHit || 0) + (tb.hitDelta || 0) + (sysB.hitDelta || 0) + effStamHit + effBossHit + (lebronAuraActive ? 0.08 : 0) - pressure;
 
   const isClutch = shootout.clutchTimer > 0;
   const isBuzzer = Boolean(tb.buzzerBeater && cfg.isBoss && shootout.timeLeft <= 8);
   const skill = actor.player.skill;
+  const baseTrigger = skill ? (isMjGodMode ? skill.trigger * 2 : skill.trigger) : 0;
   const extraSkill = (tb.skillChance || 0) + (sysB.skillChance || 0) + (isAce ? (tb.aceSkill || 0) : 0);
-  const skillFired = Boolean(skill && (isClutch || isBuzzer || Math.random() < skill.trigger + combo.skillChance + (team.teamSkill || 0) + extraSkill));
+  const skillFired = Boolean(skill && (isClutch || isBuzzer || isKobeMambaTime || isAssistBonus || Math.random() < baseTrigger + combo.skillChance + (team.teamSkill || 0) + extraSkill));
   if (skillFired) hitChance += 0.35;
 
   hitChance = Math.max(0.36, Math.min(0.97, hitChance));
-  // Guaranteed-hit skills now truly guarantee a make (consistent with skill descriptions!)
-  let made = (isClutch || isBuzzer || skillFired) ? true : Math.random() < hitChance;
+  let made = (isClutch || isBuzzer || skillFired || isMjGodMode || isKobeMambaTime || isAssistBonus) ? true : Math.random() < hitChance;
   let putbackSaved = false;
+  let laodaoPutback = false;
 
   if (!made && rules.putback_save && Math.random() < rules.putback_save + ruleBoost) {
     made = true;
     putbackSaved = true;
   }
+  // Signature passive: 老刀 (pf_lzc) grabs teammate's miss and slams a putback dunk (45%)!
+  if (!made && actor.id !== 'pf_lzc') {
+    const ldIdx = team.members.findIndex(m => m.id === 'pf_lzc');
+    if (ldIdx !== -1 && Math.random() < 0.45) {
+      made = true;
+      putbackSaved = true;
+      laodaoPutback = true;
+      const ldPos = shootout.playerPos[ldIdx];
+      if (ldPos) { ldPos.driveFromX = ldPos.x; ldPos.driveFromY = ldPos.y; ldPos.driveT = 1.0; }
+    }
+  }
+
+  const startX = shotType === 'dunk' ? HOOP_X + (pState.x < HOOP_X ? -18 : 18) : pState.x;
+  const startY = shotType === 'dunk' ? HOOP_Y + 20 : pState.y - 14;
+  const trailColor = actor.stats.gradeObj.tier === 'ssr'
+    ? '#f472b6'
+    : (skillFired || isClutch || isMjGodMode || isKobeMambaTime)
+    ? '#fde047'
+    : shotType === 'three'
+    ? '#38bdf8'
+    : '#fb923c';
 
   shootout.balls.push({
-    sx: spot.x, sy: spot.y - 8, t: 0, dur: 0.42, made, resolved: false,
+    sx: startX, sy: startY, t: 0, dur: shotType === 'dunk' ? 0.28 : 0.42,
+    made, resolved: false, trailColor, shotType,
     onResolve: () => {
       if (shootout.pausedTimer > 0) return;
 
       const maxShields = Math.max(0, ...team.members.map(m => m.stats.rules.brick_shield || 0));
-      if (shootout.brickShields > maxShields) shootout.brickShields = maxShields;
+      if (shootout.brickShields > Math.max(maxShields, 4)) shootout.brickShields = Math.max(maxShields, 4);
 
       const rebirthCashMult = 1 + (state.rebirthCashBonus || 0);
       const codexCashPct = getCodexStats().cashPct || 0;
@@ -1569,7 +1653,7 @@ function fireNextPlayerShot() {
         let streakGain = 1;
         if (shotType === 'three' && rules.double_streak && Math.random() < rules.double_streak + ruleBoost) streakGain = 2;
         if (shotType === 'dunk' && tb.dunkExtraStreak) streakGain += tb.dunkExtraStreak;
-        if (skillFired && (actor.id === 'sg_klay' || actor.id === 'pg_magic')) streakGain = Math.max(streakGain, 2);
+        if (skillFired && (actor.id === 'sg_klay' || actor.id === 'pg_magic' || actor.id === 'sf_hhw' || actor.id === 'sg_kobe')) streakGain = Math.max(streakGain, 2);
 
         shootout.streak += streakGain;
         if (shootout.streak > state.stats.maxStreak) state.stats.maxStreak = shootout.streak;
@@ -1582,25 +1666,71 @@ function fireNextPlayerShot() {
           shootout.mambaZoneBonus = Math.round((shootout.mambaZoneBonus + 0.3) * 10) / 10;
         }
 
-        // Uncapped Power scoring curve + Strategic Gear, Bond, Tactic & Stamina modifiers
         const powerScale = 0.45 + Math.pow(actor.eff.power / 45, 0.85);
-        let pts = Math.max(2, Math.round((shotType === 'three' ? 3 : 2) * powerScale * stMod.scoreMult));
+        const effStamScore = isKdIgnorePen ? 1.0 : stMod.scoreMult;
+        let pts = Math.max(2, Math.round((shotType === 'three' ? 3 : 2) * powerScale * effStamScore));
+        let sigTag = '';
+
         if (skillFired || isClutch) pts = Math.round(pts * 1.45);
+        if (lebronAuraActive) pts = Math.round(pts * 1.30);
         if (isAce && tb.aceScore) pts = Math.round(pts * (1 + tb.aceScore));
         if (shotType === 'three' && (combo.threeScoreBonus || tb.threeScore || sysB.threeScore)) pts = Math.round(pts * (1 + (combo.threeScoreBonus || 0) + (tb.threeScore || 0) + (sysB.threeScore || 0)));
         if (shotType === 'dunk' && (rules.dunk_boost || tb.dunkScore || sysB.dunkScore)) pts = Math.round(pts * (1 + (rules.dunk_boost || 0) + (tb.dunkScore || 0) + (sysB.dunkScore || 0)));
         if (shootout.streak >= 6 && tb.hotScoreBonus) pts = Math.round(pts * (1 + tb.hotScoreBonus));
         if (isBuzzer) pts = Math.round(pts * 1.50);
-        // NBA 30-Team Opponent Matchup Modifier (attack weakPos +22%, vs strongPos -12%)
+
+        // === SIGNATURE SUPERSTAR MECHANICS ===
+        if (actor.id === 'pg_curry' && shotType === 'three') {
+          if (shootout.curryThreeStreak >= 2) {
+            pts = Math.round(pts * 2.0);
+            shootout.curryThreeStreak = 0;
+            sigTag = `💦库日天×2 +${pts}`;
+          } else {
+            shootout.curryThreeStreak += 1;
+          }
+        } else if (actor.id === 'sf_lebron' && skillFired) {
+          shootout.lebronAuraTimer = 5.0;
+          sigTag = `👑统帅光环5s +${pts}`;
+        } else if (isKobeMambaTime) {
+          pts = Math.round(pts * 2.0);
+          sigTag = `🐍曼巴绝杀×2 +${pts}`;
+        } else if (actor.id === 'c_shaq' && shotType === 'dunk') {
+          pts = Math.round(pts * 1.35);
+          sigTag = `🦈禁区霸主 +${pts}`;
+        } else if (isMjGodMode) {
+          pts = Math.round(pts * 1.50);
+          sigTag = `🐐神之领域 +${pts}`;
+        } else if (actor.id === 'sf_kd' && shotType === 'three') {
+          pts = Math.round(pts * 1.25);
+          if (skillFired) sigTag = `💀死神干拔 +${pts}`;
+        } else if (actor.id === 'pf_giannis' && shotType === 'dunk') {
+          const gBonus = Math.min(0.60, shootout.streak * 0.05);
+          pts = Math.round(pts * (1 + gBonus));
+          if (gBonus >= 0.25) sigTag = `🦌欧洲步暴扣 +${pts}`;
+        } else if (actor.id === 'sf_hhw' && shotType === 'three') {
+          pts = Math.round(pts * 1.35);
+          if (skillFired) sigTag = `🎯老胡神射 +${pts}`;
+        } else if (actor.id === 'sg_hxy' && skillFired) {
+          for (const id of Object.values(state.lineup)) setPlayerStamina(id, getPlayerStamina(id) + 8);
+          sigTag = `⚡老霍回体 +${pts}`;
+        } else if (actor.id === 'c_jokic' && skillFired && !isAssistBonus) {
+          sigTag = `🃏约老师策应 +${pts}`;
+          const mates = [0, 1, 2, 3, 4].filter(i => i !== idx);
+          const mateIdx = mates[Math.floor(Math.random() * mates.length)];
+          setTimeout(() => { if (shootout.pausedTimer <= 0) fireNextPlayerShot(mateIdx, true); }, 170);
+        }
+
         if (opp) {
           if (actor.player.pos === opp.weakPos) pts = Math.round(pts * 1.22);
-          else if (actor.player.pos === opp.strongPos) pts = Math.round(pts * 0.88);
+          else if (actor.player.pos === opp.strongPos && !(actor.id === 'c_shaq' && shotType === 'dunk')) pts = Math.round(pts * 0.88);
         }
         if (cfg.isBoss) {
           const eliteMult = 1 + (rules.elite_dmg || 0) + (actor.stats.pct?.eliteBonus || 0) + (combo.eliteBonus || 0) + (tb.eliteScore || 0) + (sysB.eliteScore || 0);
           pts = Math.round(pts * eliteMult);
           if (cfg.boss) {
-            if (shotType === 'dunk' && cfg.boss.dunkMult && cfg.boss.dunkMult !== 1) pts = Math.round(pts * cfg.boss.dunkMult);
+            if (shotType === 'dunk' && cfg.boss.dunkMult && cfg.boss.dunkMult !== 1) {
+              if (!(actor.id === 'c_shaq' && cfg.boss.dunkMult < 1)) pts = Math.round(pts * cfg.boss.dunkMult);
+            }
             if (shotType === 'three' && cfg.boss.threeMult && cfg.boss.threeMult !== 1) pts = Math.round(pts * cfg.boss.threeMult);
             if (cfg.boss.clutchSplit) pts = Math.round(pts * (shootout.timeLeft <= 10 ? 1.60 : 0.80));
           }
@@ -1610,6 +1740,7 @@ function fireNextPlayerShot() {
         let mult = getTotalHotMult();
         if (shotType === 'three') {
           mult *= 1.12;
+          if (actor.id === 'sf_hhw') mult *= 1.40;
           if (rules.force_three) mult *= 1 + rules.force_three * 0.65;
           if (actor.stats.pct?.threeCash) mult *= 1 + actor.stats.pct.threeCash;
           if (combo.threeCash) mult *= 1 + combo.threeCash;
@@ -1636,17 +1767,26 @@ function fireNextPlayerShot() {
         }
         recordCash(earned);
         shootout.netSwish = 1.0;
+        if (shotType === 'dunk' || putbackSaved) shootout.rimFlex = 1.0;
+        if (actor.stats.gradeObj.tier === 'ssr') shootout.ssrFlash = 1.0;
+
         if (shootout.clutchTimer <= 0) {
           const baseCharge = shotType === 'three' || shotType === 'dunk' ? 10 : 8;
           shootout.clutchCharge = Math.min(100, shootout.clutchCharge + baseCharge * (1 + (tb.clutchChargeMult || 0)));
         }
 
-        if (shotType === 'dunk' || putbackSaved) { sound.playDunk(); shakeCourt(); spawnParticles(HOOP_X, HOOP_Y, '#fb923c', 12); }
-        else { sound.playSwish(true); spawnParticles(HOOP_X, HOOP_Y, '#38bdf8', 10); }
+        if (shotType === 'dunk' || putbackSaved) { sound.playDunk(); shakeCourt(); spawnParticles(HOOP_X, HOOP_Y, '#fb923c', 14); }
+        else { sound.playSwish(true); spawnParticles(HOOP_X, HOOP_Y, trailColor, 10); }
 
         const isTrioShot = combo.trioActive && ['pf_lzc', 'sf_hhw', 'sg_hxy'].includes(actor.id);
-        const popTxt = putbackSaved
+        const popTxt = laodaoPutback
+          ? `🔪老刀单手摘板 +${pts}`
+          : putbackSaved
           ? `🐍补扣 +${pts}`
+          : sigTag
+          ? sigTag
+          : isAssistBonus
+          ? `🃏策应快攻 +${pts}`
           : followup
           ? `⚡追击 +${pts}`
           : isTrioShot
@@ -1656,12 +1796,13 @@ function fireNextPlayerShot() {
           : combo.trioActive
           ? `🔥+${pts}`
           : `+${pts}`;
-        spawnPopup(HOOP_X + (Math.random() - 0.5) * 44, HOOP_Y + 6, popTxt, isTrioShot || skillFired || followup ? '#fde047' : '#38bdf8');
+        spawnPopup(HOOP_X + (Math.random() - 0.5) * 44, HOOP_Y + 6, popTxt, (laodaoPutback || sigTag || isTrioShot || skillFired || followup) ? '#fde047' : '#38bdf8');
         spawnPopup(HOOP_X + (Math.random() - 0.5) * 34, HOOP_Y + 24, `+${formatMoney(earned)}`, '#4ade80');
 
         if (shootout.score >= cfg.targetScore) handleStageClear(cfg, team, combo);
       } else {
         sound.playBlock();
+        if (actor.id === 'pg_curry') shootout.curryThreeStreak = 0;
         let shieldSaved = false;
         if (shootout.brickShields > 0) { shootout.brickShields -= 1; shieldSaved = true; }
         else if (combo.keepStreakChance && Math.random() < combo.keepStreakChance) { shieldSaved = true; }
@@ -1807,70 +1948,199 @@ function drawShootoutCanvas(dt) {
   syncHiDPICanvas();
   const W = COURT_W, H = COURT_H;
   hctx.setTransform(canvas.width / COURT_W, 0, 0, canvas.height / COURT_H, 0, 0);
+
+  // Rich hardwood planks
   hctx.fillStyle = '#cc7f40';
   hctx.fillRect(0, 0, W, H);
   for (let y = 0; y < H; y += 14) {
-    hctx.fillStyle = (y / 14) % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
+    hctx.fillStyle = (y / 14) % 2 === 0 ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.055)';
     hctx.fillRect(0, y, W, 14);
   }
 
+  // Painted key & court lines
   hctx.fillStyle = '#1e3a8a';
   hctx.fillRect(HOOP_X - 52, 8, 104, 72);
-  hctx.strokeStyle = '#ffffff';
-  hctx.lineWidth = 2.5;
+  hctx.strokeStyle = 'rgba(255,255,255,0.92)';
+  hctx.lineWidth = 2.4;
   hctx.strokeRect(10, 8, W - 20, H - 14);
   hctx.strokeRect(HOOP_X - 52, 8, 104, 72);
-
+  // Restricted area arc
+  hctx.beginPath(); hctx.arc(HOOP_X, HOOP_Y + 2, 18, 0.1 * Math.PI, 0.9 * Math.PI); hctx.stroke();
+  // Free-throw circle & 3-point arc
   hctx.beginPath(); hctx.arc(HOOP_X, 80, 32, 0, Math.PI); hctx.stroke();
   hctx.beginPath(); hctx.arc(HOOP_X, 32, 134, 0.14 * Math.PI, 0.86 * Math.PI); hctx.stroke();
 
+  const time = performance.now() / 1000;
+
+  // LeBron 5s Command Aura golden court ring
+  if (shootout.lebronAuraTimer > 0) {
+    const pulse = 0.55 + Math.sin(time * 9) * 0.25;
+    hctx.save();
+    hctx.strokeStyle = `rgba(253, 224, 71, ${pulse})`;
+    hctx.lineWidth = 3;
+    hctx.strokeRect(12, 10, W - 24, H - 18);
+    hctx.restore();
+  }
+
+  // SSR Score Flash rainbow hoop halo
+  if (shootout.ssrFlash > 0) {
+    shootout.ssrFlash = Math.max(0, shootout.ssrFlash - dt * 2.4);
+    const rg = hctx.createRadialGradient(HOOP_X, HOOP_Y, 4, HOOP_X, HOOP_Y, 78);
+    rg.addColorStop(0, `rgba(244, 114, 182, ${shootout.ssrFlash * 0.65})`);
+    rg.addColorStop(0.5, `rgba(250, 204, 21, ${shootout.ssrFlash * 0.4})`);
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    hctx.fillStyle = rg;
+    hctx.beginPath(); hctx.arc(HOOP_X, HOOP_Y, 78, 0, Math.PI * 2); hctx.fill();
+  }
+
+  // Hot-hand hoop glow
   if (shootout.streak >= 3) {
     const tier = getHotTier(shootout.streak);
-    const pulse = 0.72 + Math.sin(performance.now() / 110) * 0.25;
+    const pulse = 0.72 + Math.sin(time * 9) * 0.25;
     const g = hctx.createRadialGradient(HOOP_X, HOOP_Y, 6, HOOP_X, HOOP_Y, 56);
     g.addColorStop(0, tier.color); g.addColorStop(1, 'rgba(0,0,0,0)');
-    hctx.globalAlpha = 0.45 * pulse; hctx.fillStyle = g;
+    hctx.globalAlpha = 0.42 * pulse; hctx.fillStyle = g;
     hctx.beginPath(); hctx.arc(HOOP_X, HOOP_Y, 56, 0, Math.PI * 2); hctx.fill();
     hctx.globalAlpha = 1;
   }
 
-  hctx.fillStyle = '#f8fafc'; hctx.strokeStyle = '#090c18'; hctx.lineWidth = 2.5;
-  hctx.fillRect(HOOP_X - 24, 13, 48, 8); hctx.strokeRect(HOOP_X - 24, 13, 48, 8);
+  // Backboard & Rim with Dunk Flex recoil
+  const flexY = Math.sin(shootout.rimFlex * Math.PI * 3) * shootout.rimFlex * 3.5;
+  shootout.rimFlex = Math.max(0, shootout.rimFlex - dt * 4.0);
+  hctx.fillStyle = '#f8fafc'; hctx.strokeStyle = '#090c18'; hctx.lineWidth = 2.4;
+  hctx.fillRect(HOOP_X - 24, 13 + flexY * 0.4, 48, 8);
+  hctx.strokeRect(HOOP_X - 24, 13 + flexY * 0.4, 48, 8);
+  hctx.strokeStyle = '#ef4444'; hctx.lineWidth = 1.4;
+  hctx.strokeRect(HOOP_X - 9, 15 + flexY * 0.4, 18, 5);
 
   const wobble = Math.sin(shootout.netSwish * Math.PI * 5) * shootout.netSwish * 4.5;
   shootout.netSwish = Math.max(0, shootout.netSwish - dt * 2.8);
 
-  hctx.strokeStyle = 'rgba(255,255,255,0.85)'; hctx.lineWidth = 1.5;
+  hctx.strokeStyle = 'rgba(255,255,255,0.88)'; hctx.lineWidth = 1.5;
   hctx.beginPath();
-  hctx.moveTo(HOOP_X - 10, HOOP_Y);
-  hctx.lineTo(HOOP_X - 7 + wobble, HOOP_Y + 14);
-  hctx.lineTo(HOOP_X + 7 + wobble, HOOP_Y + 14);
-  hctx.lineTo(HOOP_X + 10, HOOP_Y);
+  hctx.moveTo(HOOP_X - 10, HOOP_Y + flexY);
+  hctx.lineTo(HOOP_X - 7 + wobble, HOOP_Y + 14 + flexY);
+  hctx.lineTo(HOOP_X + 7 + wobble, HOOP_Y + 14 + flexY);
+  hctx.lineTo(HOOP_X + 10, HOOP_Y + flexY);
+  hctx.moveTo(HOOP_X - 8, HOOP_Y + 5 + flexY);
+  hctx.lineTo(HOOP_X + 8, HOOP_Y + 5 + flexY);
+  hctx.moveTo(HOOP_X - 7 + wobble * 0.6, HOOP_Y + 10 + flexY);
+  hctx.lineTo(HOOP_X + 7 + wobble * 0.6, HOOP_Y + 10 + flexY);
   hctx.stroke();
 
-  hctx.beginPath(); hctx.arc(HOOP_X, HOOP_Y, 10, 0, Math.PI * 2);
+  hctx.beginPath(); hctx.arc(HOOP_X, HOOP_Y + flexY, 10, 0, Math.PI * 2);
   hctx.strokeStyle = '#ff5722'; hctx.lineWidth = 3.5; hctx.stroke();
 
   const team = getTeamComputed();
-  const combo = getComboBonuses();
-  const time = performance.now() / 1000;
-  for (let i = 0; i < 5; i++) {
-    const m = team.members[i], spot = SHOOTER_SPOTS[i];
-    if (!m || !spot) continue;
-    shootout.playerJump[i] = Math.max(0, shootout.playerJump[i] - dt * 3.4);
-    const jumpLift = Math.sin(shootout.playerJump[i] * Math.PI) * 14;
-    const idleBob = Math.abs(Math.sin(time * 4.5 + i * 1.1)) * 2.5;
-    drawMiniShooter(spot.x, spot.y - jumpLift - idleBob, spot.y, m.player, m.stats.gradeObj.tier, time);
+  const cfg = getStageConfig(state.stage);
+
+  // Draw 3 animated Boss Defenders during 20s Elite Boss stages!
+  if (cfg.isBoss && shootout.defenders) {
+    const holderPos = shootout.playerPos[shootout.ballHolder] || SHOOTER_SPOTS[0];
+    const anchors = [
+      { ax: 174, ay: 68, isCaptain: false },
+      { ax: 246, ay: 68, isCaptain: false },
+      { ax: 210, ay: 88, isCaptain: true },
+    ];
+    shootout.defenders.forEach((def, di) => {
+      const anc = anchors[di];
+      const tx = anc.ax + (holderPos.x - HOOP_X) * 0.14 + Math.sin(time * 2.6 + di * 2) * 8;
+      const ty = anc.ay + Math.cos(time * 2.1 + di) * 4;
+      def.x += (tx - def.x) * Math.min(1, dt * 6);
+      def.y += (ty - def.y) * Math.min(1, dt * 6);
+      def.jump = Math.max(0, def.jump - dt * 3.8);
+      drawBossDefender(def.x, def.y - Math.sin(def.jump * Math.PI) * 11, def.y, anc.isCaptain);
+    });
   }
 
+  // Update 5 players' dynamic cutting, dunk drives & draw sorted by Y depth
+  const drawList = [];
+  for (let i = 0; i < 5; i++) {
+    const m = team.members[i], spot = SHOOTER_SPOTS[i], pSt = shootout.playerPos[i];
+    if (!m || !spot || !pSt) continue;
+
+    let px, py, lift = 0, pose = 'idle';
+    if (pSt.driveT > 0) {
+      pSt.driveT = Math.max(0, pSt.driveT - dt * 2.3 * Math.min(2, state.speed));
+      const u = 1 - pSt.driveT; // 0 -> 1
+      const go = u < 0.5 ? u * 2 : (1 - u) * 2;
+      const rimX = HOOP_X + (spot.x < HOOP_X ? -16 : 16);
+      const rimY = HOOP_Y + 24;
+      px = pSt.driveFromX + (rimX - pSt.driveFromX) * go;
+      py = pSt.driveFromY + (rimY - pSt.driveFromY) * go;
+      lift = Math.sin(go * Math.PI * 0.85) * 20;
+      pose = u < 0.55 ? 'dunk' : 'idle';
+      pSt.x = px; pSt.y = py;
+    } else {
+      // Smooth off-ball cutting weave around tactical spot
+      const cutX = Math.sin(time * 1.65 + pSt.phase) * (i === 0 ? 18 : 11);
+      const cutY = Math.cos(time * 1.3 + pSt.phase) * 5;
+      const targetX = spot.x + cutX;
+      const targetY = spot.y + cutY;
+      pSt.x += (targetX - pSt.x) * Math.min(1, dt * 6);
+      pSt.y += (targetY - pSt.y) * Math.min(1, dt * 6);
+      px = pSt.x; py = pSt.y;
+      shootout.playerJump[i] = Math.max(0, shootout.playerJump[i] - dt * 3.2);
+      if (shootout.playerJump[i] > 0) {
+        lift = Math.sin(shootout.playerJump[i] * Math.PI) * 14;
+        pose = 'shoot';
+      } else {
+        lift = Math.abs(Math.sin(time * 5.2 + i * 1.1)) * 2.2;
+        pose = i === shootout.ballHolder && shootout.balls.length === 0 ? 'dribble' : 'idle';
+      }
+    }
+    drawList.push({ i, px, py, lift, pose, m });
+  }
+  drawList.sort((a, b) => a.py - b.py);
+  for (const d of drawList) {
+    drawMiniShooter(d.px, d.py - d.lift, d.py, d.m.player, d.m.stats.gradeObj.tier, time, d.pose);
+  }
+
+  // Live crisp pass trails between teammates
+  for (let i = shootout.passes.length - 1; i >= 0; i--) {
+    const p = shootout.passes[i];
+    p.t += (dt * Math.min(2.2, state.speed)) / p.dur;
+    if (p.t >= 1) { shootout.passes.splice(i, 1); continue; }
+    const u = p.t;
+    const bx = p.sx + (p.ex - p.sx) * u;
+    const by = p.sy + (p.ey - p.sy) * u - Math.sin(u * Math.PI) * 14;
+    hctx.save();
+    hctx.strokeStyle = p.color || '#fb923c';
+    hctx.globalAlpha = 0.65 * (1 - u * 0.5);
+    hctx.lineWidth = 2.2;
+    hctx.beginPath(); hctx.moveTo(p.sx, p.sy); hctx.quadraticCurveTo((p.sx + p.ex) / 2, (p.sy + p.ey) / 2 - 18, bx, by); hctx.stroke();
+    hctx.globalAlpha = 1;
+    hctx.fillStyle = '#f97316'; hctx.strokeStyle = '#090c18'; hctx.lineWidth = 1.5;
+    hctx.beginPath(); hctx.arc(bx, by, 4.8, 0, Math.PI * 2); hctx.fill(); hctx.stroke();
+    hctx.restore();
+  }
+
+  // Live shot arcs with glowing trails
   for (let i = shootout.balls.length - 1; i >= 0; i--) {
     const b = shootout.balls[i];
     b.t += (dt * state.speed) / b.dur;
     if (b.t >= 1) { if (!b.resolved) { b.resolved = true; b.onResolve(); } shootout.balls.splice(i, 1); continue; }
-    const u = b.t, bx = b.sx + (HOOP_X - b.sx) * u, baseY = b.sy + (HOOP_Y - b.sy) * u, by = baseY - Math.sin(u * Math.PI) * 44;
+    const u = b.t;
+    const arcH = b.shotType === 'dunk' ? 22 : 48;
+    const bx = b.sx + (HOOP_X - b.sx) * u;
+    const baseY = b.sy + (HOOP_Y - b.sy) * u;
+    const by = baseY - Math.sin(u * Math.PI) * arcH;
+
+    // Glowing trail
+    const uPrev = Math.max(0, u - 0.16);
+    const px0 = b.sx + (HOOP_X - b.sx) * uPrev;
+    const py0 = (b.sy + (HOOP_Y - b.sy) * uPrev) - Math.sin(uPrev * Math.PI) * arcH;
+    hctx.save();
+    hctx.strokeStyle = b.trailColor || '#38bdf8';
+    hctx.globalAlpha = 0.7;
+    hctx.lineWidth = 3.2;
+    hctx.lineCap = 'round';
+    hctx.beginPath(); hctx.moveTo(px0, py0); hctx.lineTo(bx, by); hctx.stroke();
+    hctx.restore();
+
     hctx.fillStyle = 'rgba(0,0,0,0.22)'; hctx.beginPath(); hctx.ellipse(bx, baseY + 6, 5, 2.2, 0, 0, Math.PI * 2); hctx.fill();
     hctx.fillStyle = '#f97316'; hctx.strokeStyle = '#090c18'; hctx.lineWidth = 1.8;
-    hctx.beginPath(); hctx.arc(bx, by, 6, 0, Math.PI * 2); hctx.fill(); hctx.stroke();
+    hctx.beginPath(); hctx.arc(bx, by, 5.8, 0, Math.PI * 2); hctx.fill(); hctx.stroke();
   }
 
   for (let i = shootout.particles.length - 1; i >= 0; i--) {
@@ -1887,61 +2157,145 @@ function drawShootoutCanvas(dt) {
     if (pop.life <= 0) { shootout.popups.splice(i, 1); continue; }
     pop.y -= 24 * dt;
     hctx.save(); hctx.globalAlpha = Math.min(1, pop.life / 0.3);
-    hctx.font = '900 13px "PingFang SC", sans-serif'; hctx.textAlign = 'center';
+    hctx.font = '900 12.5px "PingFang SC", sans-serif'; hctx.textAlign = 'center';
     hctx.lineWidth = 3.2; hctx.strokeStyle = '#090c18'; hctx.strokeText(pop.text, pop.x, pop.y);
     hctx.fillStyle = pop.color; hctx.fillText(pop.text, pop.x, pop.y); hctx.restore();
   }
 }
 
-function drawMiniShooter(x, y, groundY, player, gradeTier = 'c', time = 0) {
+function drawBossDefender(x, y, groundY, isCaptain = false) {
   hctx.save();
-  hctx.fillStyle = 'rgba(0,0,0,0.3)'; hctx.beginPath(); hctx.ellipse(x, groundY + 12, 13, 4.5, 0, 0, Math.PI * 2); hctx.fill();
+  hctx.fillStyle = 'rgba(0,0,0,0.28)';
+  hctx.beginPath(); hctx.ellipse(x, groundY + 11, 11, 3.8, 0, 0, Math.PI * 2); hctx.fill();
+  // Legs
+  hctx.strokeStyle = '#090c18'; hctx.lineWidth = 2.8;
+  hctx.beginPath(); hctx.moveTo(x - 3, y + 4); hctx.lineTo(x - 4, y + 10); hctx.moveTo(x + 3, y + 4); hctx.lineTo(x + 4, y + 10); hctx.stroke();
+  // Red defender jersey
+  hctx.fillStyle = isCaptain ? '#991b1b' : '#b91c1c';
+  hctx.strokeStyle = '#090c18'; hctx.lineWidth = 1.8;
+  hctx.beginPath(); hctx.roundRect(x - 6.5, y - 5, 13, 10, 3); hctx.fill(); hctx.stroke();
+  // Raised defensive hands
+  hctx.strokeStyle = '#fca5a5'; hctx.lineWidth = 2;
+  hctx.beginPath(); hctx.moveTo(x - 6, y - 3); hctx.lineTo(x - 10, y - 10); hctx.moveTo(x + 6, y - 3); hctx.lineTo(x + 10, y - 10); hctx.stroke();
+  // Head
+  hctx.fillStyle = '#d89b6b'; hctx.strokeStyle = '#090c18'; hctx.lineWidth = 1.4;
+  hctx.beginPath(); hctx.arc(x, y - 9.5, 5.2, 0, Math.PI * 2); hctx.fill(); hctx.stroke();
+  if (isCaptain) {
+    hctx.fillStyle = '#fbbf24';
+    hctx.beginPath(); hctx.moveTo(x - 5, y - 14); hctx.lineTo(x - 3, y - 19); hctx.lineTo(x, y - 16); hctx.lineTo(x + 3, y - 19); hctx.lineTo(x + 5, y - 14); hctx.closePath(); hctx.fill();
+  }
+  hctx.restore();
+}
 
-  // Foot aura matches the player's own grade border color!
+function drawMiniShooter(x, y, groundY, player, gradeTier = 'c', time = 0, pose = 'idle') {
+  hctx.save();
+  // Ground shadow
+  hctx.fillStyle = 'rgba(0,0,0,0.32)';
+  hctx.beginPath(); hctx.ellipse(x, groundY + 12, 13, 4.2, 0, 0, Math.PI * 2); hctx.fill();
+
+  // Foot aura matching player's own grade border color
   hctx.save();
   if (gradeTier === 'ssr') {
     const phase = (time * 0.45) % 1;
     const grad = hctx.createLinearGradient(x - 18, groundY + 6, x + 18, groundY + 18);
     const stops = ['#ff2e93', '#fbbf24', '#4ade80', '#38bdf8', '#c084fc'];
     for (let k = 0; k < 5; k++) grad.addColorStop(k / 4, stops[(k + Math.floor(phase * 5)) % 5]);
-    hctx.strokeStyle = grad;
-    hctx.shadowColor = '#f472b6';
-    hctx.shadowBlur = 9;
-    hctx.lineWidth = 3;
+    hctx.strokeStyle = grad; hctx.shadowColor = '#f472b6'; hctx.shadowBlur = 9; hctx.lineWidth = 2.8;
   } else if (gradeTier === 'ss') {
-    hctx.strokeStyle = '#fde047';
-    hctx.shadowColor = '#fbbf24';
-    hctx.shadowBlur = 8;
-    hctx.lineWidth = 2.8;
+    hctx.strokeStyle = '#fde047'; hctx.shadowColor = '#fbbf24'; hctx.shadowBlur = 7; hctx.lineWidth = 2.5;
   } else if (gradeTier === 's') {
-    hctx.strokeStyle = '#f59e0b';
-    hctx.shadowColor = '#d97706';
-    hctx.shadowBlur = 5;
-    hctx.lineWidth = 2.5;
+    hctx.strokeStyle = '#f59e0b'; hctx.shadowColor = '#d97706'; hctx.shadowBlur = 4; hctx.lineWidth = 2.2;
   } else if (gradeTier === 'a') {
-    hctx.strokeStyle = '#c084fc';
-    hctx.shadowColor = '#9333ea';
-    hctx.shadowBlur = 4;
-    hctx.lineWidth = 2.2;
+    hctx.strokeStyle = '#c084fc'; hctx.lineWidth = 1.9;
   } else if (gradeTier === 'b') {
-    hctx.strokeStyle = '#38bdf8';
-    hctx.lineWidth = 2;
+    hctx.strokeStyle = '#38bdf8'; hctx.lineWidth = 1.6;
   } else {
-    hctx.strokeStyle = '#94a3b8';
-    hctx.lineWidth = 1.6;
+    hctx.strokeStyle = '#94a3b8'; hctx.lineWidth = 1.3;
   }
-  hctx.beginPath();
-  hctx.ellipse(x, groundY + 12, 17, 6.8, 0, 0, Math.PI * 2);
-  hctx.stroke();
+  hctx.beginPath(); hctx.ellipse(x, groundY + 12, 16, 6, 0, 0, Math.PI * 2); hctx.stroke();
   hctx.restore();
-  hctx.fillStyle = player.avatar.jersey; hctx.strokeStyle = '#090c18'; hctx.lineWidth = 2.4;
-  hctx.beginPath(); hctx.arc(x, y, 13.5, 0, Math.PI * 2); hctx.fill(); hctx.stroke();
-  hctx.fillStyle = player.avatar.skin; hctx.beginPath(); hctx.arc(x, y - 3.5, 6.8, 0, Math.PI * 2); hctx.fill();
-  hctx.strokeStyle = '#090c18'; hctx.lineWidth = 1.5; hctx.stroke();
-  hctx.fillStyle = '#090c18'; hctx.beginPath(); hctx.arc(x - 2.3, y - 4.2, 1.1, 0, Math.PI * 2); hctx.arc(x + 2.3, y - 4.2, 1.1, 0, Math.PI * 2); hctx.fill();
-  hctx.fillStyle = player.avatar.accent || '#fff'; hctx.font = '900 7.5px Impact, sans-serif'; hctx.textAlign = 'center'; hctx.fillText(`#${player.num}`, x, y + 9);
-  hctx.font = '800 8.5px "PingFang SC", sans-serif'; hctx.strokeStyle = '#090c18'; hctx.lineWidth = 2.6;
-  const sn = player.name.split('·')[0]; hctx.strokeText(sn, x, groundY + 21); hctx.fillStyle = '#f8fafc'; hctx.fillText(sn, x, groundY + 21);
+
+  const av = player.avatar || {};
+  const stride = pose === 'dunk' ? 3.5 : Math.sin(time * 9 + x) * 1.6;
+
+  // Legs & sneakers
+  hctx.strokeStyle = av.skin || '#d89b6b'; hctx.lineWidth = 2.8; hctx.lineCap = 'round';
+  hctx.beginPath();
+  hctx.moveTo(x - 3.5, y + 3); hctx.lineTo(x - 4 - stride * 0.5, y + 10);
+  hctx.moveTo(x + 3.5, y + 3); hctx.lineTo(x + 4 + stride * 0.5, y + 10);
+  hctx.stroke();
+  hctx.fillStyle = av.accent || '#fff';
+  hctx.fillRect(x - 6 - stride * 0.5, y + 9, 4.2, 2.4);
+  hctx.fillRect(x + 2 + stride * 0.5, y + 9, 4.2, 2.4);
+
+  // Jersey torso
+  hctx.fillStyle = av.jersey || '#2563eb';
+  hctx.strokeStyle = '#090c18'; hctx.lineWidth = 2;
+  hctx.beginPath(); hctx.roundRect(x - 8, y - 6, 16, 11.5, 4); hctx.fill(); hctx.stroke();
+  // Jersey number
+  hctx.fillStyle = av.accent || '#fff';
+  hctx.font = '900 7.2px Impact, sans-serif'; hctx.textAlign = 'center';
+  hctx.fillText(`#${player.num}`, x, y + 2.5);
+
+  // Animated arms (dribble / jump-shot release / dunk slam)
+  hctx.strokeStyle = av.skin || '#d89b6b'; hctx.lineWidth = 2.5;
+  if (pose === 'shoot' || pose === 'dunk') {
+    hctx.beginPath();
+    hctx.moveTo(x - 7.5, y - 3.5); hctx.lineTo(x - 10, y - 12);
+    hctx.moveTo(x + 7.5, y - 3.5); hctx.lineTo(x + 9.5, y - (pose === 'dunk' ? 16 : 13));
+    hctx.stroke();
+  } else {
+    const db = pose === 'dribble' ? Math.abs(Math.sin(time * 14)) * 5 : 0;
+    hctx.beginPath();
+    hctx.moveTo(x - 7.5, y - 3); hctx.lineTo(x - 10.5, y + 2);
+    hctx.moveTo(x + 7.5, y - 3); hctx.lineTo(x + 11, y + 1 + db * 0.4);
+    hctx.stroke();
+    if (pose === 'dribble') {
+      hctx.fillStyle = '#f97316'; hctx.strokeStyle = '#090c18'; hctx.lineWidth = 1.2;
+      hctx.beginPath(); hctx.arc(x + 12, y + 5 + db, 3.6, 0, Math.PI * 2); hctx.fill(); hctx.stroke();
+    }
+  }
+
+  // Head
+  hctx.fillStyle = av.skin || '#d89b6b'; hctx.strokeStyle = '#090c18'; hctx.lineWidth = 1.6;
+  hctx.beginPath(); hctx.arc(x, y - 11, 6.2, 0, Math.PI * 2); hctx.fill(); hctx.stroke();
+
+  // Hair / Headband / Crown / Glasses details
+  if (av.hair && av.hair !== 'bald') {
+    hctx.fillStyle = av.hairColor || '#111';
+    if (av.hair === 'afro') {
+      hctx.beginPath(); hctx.arc(x, y - 14, 7.2, Math.PI, Math.PI * 2); hctx.fill();
+    } else {
+      hctx.beginPath(); hctx.arc(x, y - 12.2, 6.1, Math.PI * 1.05, Math.PI * 1.95); hctx.fill();
+    }
+  }
+  if (av.acc === 'headband') {
+    hctx.fillStyle = av.accent || '#f8fafc';
+    hctx.fillRect(x - 5.6, y - 14.2, 11.2, 2.2);
+  } else if (av.acc === 'crown') {
+    hctx.fillStyle = '#fbbf24';
+    hctx.beginPath(); hctx.moveTo(x - 4.5, y - 16.5); hctx.lineTo(x - 2.5, y - 20.5); hctx.lineTo(x, y - 18); hctx.lineTo(x + 2.5, y - 20.5); hctx.lineTo(x + 4.5, y - 16.5); hctx.closePath(); hctx.fill();
+  }
+  // Eyes / Glasses
+  if (av.acc === 'glasses') {
+    hctx.strokeStyle = '#111'; hctx.lineWidth = 1.1;
+    hctx.strokeRect(x - 4.4, y - 12.4, 3.5, 2.4); hctx.strokeRect(x + 0.9, y - 12.4, 3.5, 2.4);
+  } else {
+    hctx.fillStyle = '#090c18';
+    hctx.beginPath(); hctx.arc(x - 2.1, y - 11.2, 1.0, 0, Math.PI * 2); hctx.arc(x + 2.1, y - 11.2, 1.0, 0, Math.PI * 2); hctx.fill();
+  }
+  if (av.acc === 'bigbeard' || av.acc === 'beard') {
+    hctx.fillStyle = av.hairColor || '#111';
+    hctx.beginPath(); hctx.arc(x, y - 7.5, av.acc === 'bigbeard' ? 4.4 : 3.2, 0, Math.PI); hctx.fill();
+  }
+
+  // Player name plate
+  hctx.font = '800 8.5px "PingFang SC", sans-serif';
+  hctx.strokeStyle = '#090c18'; hctx.lineWidth = 2.6;
+  const sn = player.name.split('·')[0];
+  hctx.strokeText(sn, x, groundY + 21);
+  hctx.fillStyle = '#f8fafc';
+  hctx.fillText(sn, x, groundY + 21);
   hctx.restore();
 }
 
@@ -1956,6 +2310,9 @@ function mainLoop(now) {
   if (shootout.clutchTimer > 0) {
     // Sync Clutch Time clock with game speed so 4x speed doesn't extend in-game Clutch duration
     shootout.clutchTimer = Math.max(0, shootout.clutchTimer - rawDt * state.speed);
+  }
+  if (shootout.lebronAuraTimer > 0) {
+    shootout.lebronAuraTimer = Math.max(0, shootout.lebronAuraTimer - rawDt * state.speed);
   }
 
   if (shootout.pausedTimer > 0) {

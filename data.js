@@ -61,15 +61,15 @@ export const ORIGINAL_PLAYERS = [
   mk('sf_rookie', 'original', '铁柱',     '', '底角防守苦力', 'SF', 'C+', 12, 48, 'balanced', null, ['#c68642','buzz','#111','#4b5563','#9ca3af','none','focused']),
   mk('pf_rookie', 'original', '工地大壮', '', '卡位肌肉猛男', 'PF', 'C',  44, 47, 'dunk',     null, ['#e0ac69','buzz','#3f2e21','#52525b','#d4d4d8','none','happy']),
   mk('c_rookie',  'original', '勾手阿强', '', '两米一电线杆', 'C',  'C-', 55, 45, 'dunk',     null, ['#f1c27d','short','#222','#475569','#e2e8f0','none','happy']),
-  mk('sf_hhw',    'original', '老胡',     '', '二中林黛玉',   'SF', 'S',  15, 52, 'three',    null, ['#f5cfa0','slick','#18181b','#1d4ed8','#facc15','glasses','smirk']),
-  mk('sg_hxy',    'original', '老霍',     '', '曾经控球过狗', 'SG', 'S',  1,  52, 'balanced', null, ['#fce3cc','flattop','#18181b','#7f1d1d','#facc15','glasses','focused']),
-  mk('pf_lzc',    'original', '老刀',     '', '单手摘篮板',   'PF', 'S',  10, 52, 'dunk',     null, ['#f3c99b','frontspike','#18181b','#0284c7','#f8fafc','none','fierce']),
+  mk('sf_hhw',    'original', '老胡',     '', '二中林黛玉',   'SF', 'S',  15, 52, 'three',    { name: '二中神射', type: 'three', trigger: 0.36, desc: '必中三分！得分 +35%、钞票 +40% 且连击 +2' }, ['#f5cfa0','slick','#18181b','#1d4ed8','#facc15','glasses','smirk']),
+  mk('sg_hxy',    'original', '老霍',     '', '曾经控球过狗', 'SG', 'S',  1,  52, 'balanced', { name: '控球过狗', type: 'team_buff', trigger: 0.36, desc: '必中得分！每次出手加速关键时刻蓄能 +6%，触发时全队回体 +8%' }, ['#fce3cc','flattop','#18181b','#7f1d1d','#facc15','glasses','focused']),
+  mk('pf_lzc',    'original', '老刀',     '', '单手摘篮板',   'PF', 'S',  10, 52, 'dunk',     { name: '单手摘板补扣', type: 'dunk', trigger: 0.36, desc: '任意队友打铁时，45% 概率飞身抢板补扣得分并保连不中断！' }, ['#f3c99b','frontspike','#18181b','#0284c7','#f8fafc','none','fierce']),
 ];
 
 // ================= 🏀 二、现役球星 ACTIVE_PLAYERS (82名: PG×17, SG×17, SF×16, PF×16, C×16) =================
 export const ACTIVE_PLAYERS = [
   // ---------- Active PG (17) ----------
-  mk('pg_curry',   'active', '库日天',   '斯蒂芬·库里',           '超远三分之王',   'PG', 'S',  30, 54, 'three',    { name: 'Logo 超远三分', type: 'three', trigger: 0.38, desc: '中线必中三分！爆发高额钞票雨' }, ['#e0ac69','short','#3b2f2f','#1d4ed8','#facc15','mouthguard','grin']),
+  mk('pg_curry',   'active', '库日天',   '斯蒂芬·库里',           '超远三分之王',   'PG', 'S',  30, 54, 'three',    { name: 'Logo 超远三分', type: 'three', trigger: 0.38, desc: '连续命中 2 记三分后，下一球得分直接翻倍（×2）并爆发钞票雨！' }, ['#e0ac69','short','#3b2f2f','#1d4ed8','#facc15','mouthguard','grin']),
   mk('pg_luka',    'active', '胖七七',   '卢卡·东契奇',           '节奏魔术大师',   'PG', 'S',  77, 54, 'three',    { name: '慢三步后撤三分', type: 'three', trigger: 0.37, desc: '晃飞防守必中三分，钞票大幅提升' }, ['#f7d5b2','short','#7c5a3a','#1d4ed8','#e2e8f0','beard','smirk']),
   mk('pg_sga',     'active', '鸭梨',     '谢伊·吉尔杰斯-亚历山大', '中投丝滑杀手',   'PG', 'S',  2,  53, 'balanced', { name: '丝滑蛇形突破', type: 'inside', trigger: 0.37, desc: '稳定必中得分并拉高连击' }, ['#8d5524','cornrows','#111','#0284c7','#fb923c','none','smirk']),
   mk('pg_kyrie',   'active', '德鲁大叔', '凯里·欧文',             '篮筐魔术师',     'PG', 'A+', 11, 51, 'balanced', { name: '蝴蝶穿花拉杆', type: 'inside', trigger: 0.35, desc: '神仙拉杆必进且得分暴击' }, ['#9e6233','afro','#171717','#1e3a8a','#60a5fa','beard','smirk']),
@@ -107,8 +107,8 @@ export const ACTIVE_PLAYERS = [
   mk('sg_bronny',   'active', '布朗尼',   '布朗尼·詹姆斯',   '父子同台新星',   'SG', 'C-', 9,  45, 'balanced', null, ['#9e6233','short','#111','#7e22ce','#facc15','none','happy']),
 
   // ---------- Active SF (16) ----------
-  mk('sf_lebron',  'active', '小皇帝',   '勒布朗·詹姆斯',   '六边形战神',     'SF', 'S',  23, 55, 'dunk',     { name: '坦克战斧劈扣', type: 'dunk', trigger: 0.38, desc: '碾压暴扣必进！全场爆发钞票' }, ['#8b5228','short','#111','#facc15','#7e22ce','crown','fierce']),
-  mk('sf_kd',      'active', '死神',     '凯文·杜兰特',     '立棍单打天花板', 'SF', 'S',  35, 55, 'three',    { name: '死神挥镰干拔', type: 'three', trigger: 0.38, desc: '无视干扰必中干拔三分' }, ['#7a4924','buzz','#111','#111827','#e5e7eb','beard','fierce']),
+  mk('sf_lebron',  'active', '小皇帝',   '勒布朗·詹姆斯',   '六边形战神',     'SF', 'S',  23, 55, 'dunk',     { name: '全能统帅劈扣', type: 'team_buff', trigger: 0.38, desc: '必中暴扣！触发后开启 5 秒全队统帅光环：全队得分 +30%、命中 +8%' }, ['#8b5228','short','#111','#facc15','#7e22ce','crown','fierce']),
+  mk('sf_kd',      'active', '死神',     '凯文·杜兰特',     '立棍单打天花板', 'SF', 'S',  35, 55, 'three',    { name: '死神挥镰干拔', type: 'three', trigger: 0.38, desc: '无视一切命中惩罚与体力衰减！干拔三分必中且额外 +25% 得分' }, ['#7a4924','buzz','#111','#111827','#e5e7eb','beard','fierce']),
   mk('sf_tatum',   'active', '曼巴门徒', '杰森·塔图姆',     '波士顿冠军核心', 'SF', 'S',  0,  53, 'three',    { name: '撤步金鸡三分', type: 'three', trigger: 0.36, desc: '无解后撤三分必中，得分暴击' }, ['#c68642','buzz','#111','#15803d','#f8fafc','beard','focused']),
   mk('sf_kawhi',   'active', '机器人',   '科怀·伦纳德',     '终结者大手怪',   'SF', 'A+', 2,  52, 'balanced', { name: '死亡缠绕抢断', type: 'defense', trigger: 0.36, desc: '快攻暴扣，额外掠夺钞票' }, ['#8d5524','cornrows','#111','#991b1b','#f8fafc','none','zen']),
   mk('sf_pg',      'active', '泡椒',     '保罗·乔治',       '攻防一体摇摆人', 'SF', 'A',  13, 50, 'three',    { name: '横刀立马', type: 'three', trigger: 0.34, desc: '丝滑急停拔起必中，拉高连击' }, ['#b57b4c','fade','#18181b','#2563eb','#ef4444','beard','smirk']),
@@ -125,7 +125,7 @@ export const ACTIVE_PLAYERS = [
   mk('sf_tucker',  'active', '鞋王',     'P.J.塔克',        '底角硬汉老将',   'SF', 'C',  17, 46, 'three',    null, ['#7a4924','bald','#111','#1d4ed8','#ef4444','beard','fierce']),
 
   // ---------- Active PF (16) ----------
-  mk('pf_giannis',  'active', '字母',     '扬尼斯·阿德托昆博', '两步跨越全场',   'PF', 'S',  34, 54, 'dunk',     { name: '三分线欧洲步暴扣', type: 'dunk', trigger: 0.38, desc: '跨越半场隔扣！高分加钞票' }, ['#6b3e1b','fade','#111','#15803d','#fef08a','headband','fierce']),
+  mk('pf_giannis',  'active', '字母',     '扬尼斯·阿德托昆博', '两步跨越全场',   'PF', 'S',  34, 54, 'dunk',     { name: '三分线欧洲步暴扣', type: 'dunk', trigger: 0.38, desc: '连击越高越狂暴：每层连击扣篮额外 +5% 得分（最高 +60%）！' }, ['#6b3e1b','fade','#111','#15803d','#fef08a','headband','fierce']),
   mk('pf_banchero', 'active', '状元班',   '保罗·班凯罗',       '魔术重型新王',   'PF', 'A+', 5,  51, 'balanced', { name: '重装推土机强打', type: 'inside', trigger: 0.35, desc: '强硬碾压必中得分' }, ['#d89b6b','afro','#1f2937','#0284c7','#f8fafc','headband','fierce']),
   mk('pf_ad',       'active', '浓眉',     '安东尼·戴维斯',     '禁区蜘蛛网',     'PF', 'A+', 3,  53, 'dunk',     { name: '遮天排球大帽', type: 'defense', trigger: 0.36, desc: '反击空接暴扣，额外冲分' }, ['#9b6334','afro','#111','#7e22ce','#facc15','unibrow','fierce']),
   mk('pf_siakam',   'active', '西卡',     '帕斯卡尔·西亚卡姆', '禁区旋转小王子', 'PF', 'A',  43, 50, 'dunk',     { name: '极限转身挑篮', type: 'inside', trigger: 0.33, desc: '华丽陀螺转身必中' }, ['#6b3e1b','buzz','#111','#1e3a8a','#facc15','beard','grin']),
@@ -143,8 +143,8 @@ export const ACTIVE_PLAYERS = [
   mk('pf_pjwash',   'active', '华盛顿',   'P.J.华盛顿',        '抱胸硬气前锋',   'PF', 'C+', 25, 47, 'three',    null, ['#8b5228','fade','#111','#1d4ed8','#e2e8f0','none','focused']),
 
   // ---------- Active C (16) ----------
-  mk('c_jokic',   'active', '五花肉',   '尼古拉·约基奇',         '三双中锋魔术师', 'C', 'S',  15, 55, 'balanced', { name: '金鸡独立', type: 'assist', trigger: 0.38, desc: '不可思议彩虹球必进，钞票翻涨' }, ['#f7d5b2','buzz','#6b4c35','#1e3a8a','#facc15','none','happy']),
-  mk('c_wemby',   'active', '外星人',   '维克托·文班亚马',       '2米24降维打击',  'C', 'S',  1,  54, 'three',    { name: '外星人超远干拔', type: 'three', trigger: 0.38, desc: '2米24原地三分必进，钞票大涨' }, ['#9e6233','buzz','#111','#18181b','#e2e8f0','none','focused']),
+  mk('c_jokic',   'active', '五花肉',   '尼古拉·约基奇',         '三双中锋魔术师', 'C', 'S',  15, 55, 'balanced', { name: '中锋策应妙传', type: 'assist', trigger: 0.38, desc: '命中后立即妙传队友，免费触发 1 次额外必中进攻！' }, ['#f7d5b2','buzz','#6b4c35','#1e3a8a','#facc15','none','happy']),
+  mk('c_wemby',   'active', '外星人',   '维克托·文班亚马',       '2米24降维打击',  'C', 'S',  1,  54, 'three',    { name: '外星人长臂护框', type: 'three', trigger: 0.38, desc: '每 3 次出手自动为全队生成 1 层免费打铁护盾，保连不断！' }, ['#9e6233','buzz','#111','#18181b','#e2e8f0','none','focused']),
   mk('c_embiid',  'active', '大帝',     '乔尔·恩比德',           '费城全能巨兽',   'C', 'S',  21, 52, 'balanced', { name: '大帝后仰中投', type: 'inside', trigger: 0.36, desc: '柔和手感必中，稳定高额冲分' }, ['#6b3e1b','fade','#111','#1d4ed8','#ef4444','beard','smirk']),
   mk('c_gobert',  'active', '法国铁塔', '鲁迪·戈贝尔',           '四届最佳防守',   'C', 'A',  27, 49, 'dunk',     null, ['#c68642','buzz','#1f2937','#1e40af','#4ade80','headband','focused']),
   mk('c_bam',     'active', '热巴',     '巴姆·阿德巴约',         '迈阿密铁血中锋', 'C', 'A',  13, 50, 'dunk',     { name: '铁血空接劈扣', type: 'dunk', trigger: 0.33, desc: '暴力空接必进' }, ['#6b3e1b','fade','#111','#991b1b','#111111','none','fierce']),
@@ -165,11 +165,11 @@ export const ACTIVE_PLAYERS = [
 export const LEGEND_PLAYERS = [
   mk('pg_cp',     'legend', '老炮儿',   '克里斯·保罗',   '中投指挥官',     'PG', 'S',  3,  54, 'balanced', { name: '手术刀直塞', type: 'assist', trigger: 0.38, desc: '必中助飞保连击，本球钞票 +40%' }, ['#8d5524','short','#111','#ea580c','#fde047','headband','focused']),
   mk('pg_magic',  'legend', '魔术师',   '埃尔文·约翰逊', '表演时刻传奇',   'PG', 'S',  32, 54, 'balanced', { name: '不看人魔术妙传', type: 'team_buff', trigger: 0.40, desc: '连击 +2 且钞票翻倍' }, ['#7c4820','short','#111','#eab308','#7e22ce','crown','grin']),
-  mk('sg_kobe',   'legend', '黑曼巴',   '科比·布莱恩特', '凌晨四点杀手',   'SG', 'S',  24, 55, 'balanced', { name: '美如画后仰绝杀', type: 'clutch', trigger: 0.38, desc: '强投必中！额外追加 2.5 倍奖金' }, ['#9b6334','bald','#111','#7e22ce','#facc15','none','fierce']),
-  mk('sg_mj',     'legend', '飞人',     '迈克尔·乔丹',   '篮球之神',       'SG', 'S',  23, 56, 'dunk',     { name: '罚球线滞空暴扣', type: 'dunk', trigger: 0.42, desc: '吐舌飞扣震碎全场！高额冲分加钞票' }, ['#8b5228','bald','#111','#dc2626','#000000','tongue','fierce']),
+  mk('sg_kobe',   'legend', '黑曼巴',   '科比·布莱恩特', '凌晨四点杀手',   'SG', 'S',  24, 55, 'balanced', { name: '曼巴时刻绝杀', type: 'clutch', trigger: 0.38, desc: '精英关最后 5 秒必中且得分直接翻倍（×2）！普通关绝技连击 +2' }, ['#9b6334','bald','#111','#7e22ce','#facc15','none','fierce']),
+  mk('sg_mj',     'legend', '飞人',     '迈克尔·乔丹',   '篮球之神',       'SG', 'S',  23, 56, 'dunk',     { name: '篮球之神领域', type: 'dunk', trigger: 0.42, desc: '连击 ≥5 自动进入神之领域：必中、得分 +50% 且绝技触发翻倍！' }, ['#8b5228','bald','#111','#dc2626','#000000','tongue','fierce']),
   mk('c_howard',  'legend', '魔兽',     '德怀特·霍华德', '禁区超人',       'C',  'S',  12, 54, 'dunk',     { name: '超人单手劈扣', type: 'dunk', trigger: 0.38, desc: '亲吻篮筐暴力隔扣！高分冲刺' }, ['#6b3e1b','buzz','#111','#dc2626','#f8fafc','none','grin']),
   mk('pf_duncan', 'legend', '石佛',     '蒂姆·邓肯',     '历史第一大前锋', 'PF', 'S',  21, 55, 'dunk',     { name: '45度擦板教科书', type: 'inside', trigger: 0.40, desc: '100%稳健擦板必中，高额钞票' }, ['#b57b4c','short','#1f2937','#374151','#f9fafb','none','zen']),
-  mk('c_shaq',    'legend', '大鲨鱼',   '沙奎尔·奥尼尔', '篮筐粉碎机',     'C',  'S',  34, 55, 'dunk',     { name: '霸王步砸碎篮板', type: 'dunk', trigger: 0.38, desc: '暴力扣碎篮板！震屏暴击' }, ['#6b3e1b','bald','#111','#eab308','#7e22ce','beard','grin']),
+  mk('c_shaq',    'legend', '大鲨鱼',   '沙奎尔·奥尼尔', '篮筐粉碎机',     'C',  'S',  34, 55, 'dunk',     { name: '禁区霸主隔扣', type: 'dunk', trigger: 0.38, desc: '扣篮无视一切内线封锁与强点减伤，并额外 +35% 毁灭得分！' }, ['#6b3e1b','bald','#111','#eab308','#7e22ce','beard','grin']),
   mk('c_yao',     'legend', '东方长城', '姚明',          '移动长城传奇',   'C',  'S',  11, 56, 'balanced', { name: '上海舞步天勾', type: 'inside', trigger: 0.42, desc: '柔和无解天勾必进！高分暴击' }, ['#f5cfa0','short','#111','#dc2626','#facc15','none','grin']),
 ];
 

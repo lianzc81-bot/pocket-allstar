@@ -6,7 +6,7 @@
 
 [![Online Demo](https://img.shields.io/badge/立即开玩-Cloudflare_Pages-f97316?style=for-the-badge&logo=cloudflare&logoColor=white)](https://legend-pack-league.pages.dev)
 [![Android APK](https://img.shields.io/badge/Android_APK-下载安装包-22c55e?style=for-the-badge&logo=android&logoColor=white)](https://github.com/lianzc81-bot/pocket-allstar/releases/latest)
-[![Version](https://img.shields.io/badge/Version-v2.9.2-3b82f6?style=for-the-badge)](./version.json)
+[![Version](https://img.shields.io/badge/Version-v2.9.3-3b82f6?style=for-the-badge)](./version.json)
 [![Players](https://img.shields.io/badge/全明星图鉴-100_位球星-10b981?style=for-the-badge)](./球员名单.md)
 
 [🎮 在线试玩](https://legend-pack-league.pages.dev) · [📱 安卓 APK 下载](https://github.com/lianzc81-bot/pocket-allstar/releases/latest) · [📸 截图预览](#-游戏截图预览) · [📋 100人球员名单](./球员名单.md) · [✨ 核心玩法](#-核心玩法)
@@ -170,6 +170,10 @@ python -m http.server 8080
 ---
 
 ## 📝 近期更新日志
+
+### `v2.9.3`
+- **🏀 动态半场球场全面升级**：5 名球星拥有身体/发型/球衣/运球与跑位动作，扣篮冲筐触发篮筐震动，传球弧线、流光抛物线、SSR 炫彩得分脉冲与精英关红衣防守阵全面实装
+- **🔥 12 位核心球星专属技能机制**：库里连中三分翻倍、詹姆斯 5 秒全队统帅光环、科比精英关最后 5 秒×2、奥尼尔无视内线封锁、约基奇策应触发队友额外进攻、乔丹神之领域、杜兰特无视命中惩罚、字母哥连击增伤、文班每 3 球产护盾，以及原创三巨头（老刀摘板补扣 / 老胡神射连击 / 老霍加速蓄能回体）
 
 ### `v2.9.2`
 - **⚡ 一键上阵按继承后战力选人**：自动评估无损继承等级后的真实战力并一键完成等级继承，避免新抽 S 超巨被埋没
