@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="description" content="NBA卡通风竖屏放置卡牌：5人半场投篮闯关、C-~SS评价体系、三合一合成SS、稀世护具掉落！" />
+  <meta name="description" content="组建首发五虎，搭配战术卡，挑战限时精英关和季后赛。" />
   <meta property="og:title" content="🏀 口袋全明星 · NBA卡通放置卡牌" />
-  <meta property="og:description" content="5人半场投篮20秒闯关，三合一合成SS超巨，掉落稀世魔改护具！" />
+  <meta property="og:description" content="百位球星、十五张战术卡和十部位装备，带领首发五虎争夺总冠军。" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏀</text></svg>" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#0b1020" />
@@ -16,17 +16,22 @@
   <div class="phone-shell" id="app">
     <!-- 1. Top Resource Bar -->
     <header class="mobile-hud">
+      <div class="brand">
+        <svg viewBox="0 0 44 32" aria-hidden="true"><path fill="#ff863b" d="M3 6h24v5H9zm-3 8h25v5H6zm5 8h24v5H11z"/>
+          <g transform="rotate(30 28 16)" fill="#ff893e" stroke="#101727" stroke-width="2"><circle cx="28" cy="16" r="15"/><path d="M13 16h30M28 1v30M18 5q12 11 0 22M38 5q-12 11 0 22" fill="none"/></g>
+        </svg>口袋<em>全明星</em>
+      </div>
       <div class="hud-resources">
         <div class="res-chip cash"><span>💵</span><b id="hud-cash">$180</b></div>
         <div class="res-chip power"><span>⚡</span><b id="hud-power">0</b></div>
       </div>
       <div class="hud-mini-btns">
-        <button class="mini-icon-btn minigame-btn" id="btn-minigame" title="全明星三分大赛（每日3次）">🎯</button>
-        <button class="mini-icon-btn daily-btn" id="btn-daily-hub" title="7天签到与每日任务">📅</button>
-        <button class="mini-icon-btn poster-btn" id="btn-poster" title="生成五虎战绩海报">📸</button>
-        <button class="mini-icon-btn share-btn" id="btn-share" title="约战好友">📤</button>
+        <button class="mini-icon-btn minigame-btn" id="btn-minigame" title="全明星三分大赛（每日3次）"><svg viewBox="0 0 24 24"><circle cx="11" cy="13" r="9"/><circle cx="11" cy="13" r="5"/><path d="M11 13L22 2M17 7V3l3-2v3h3l-2 3Z"/></svg></button>
+        <button class="mini-icon-btn daily-btn" id="btn-daily-hub" title="7天签到与每日任务"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></button>
+        <button class="mini-icon-btn poster-btn" id="btn-poster" title="生成五虎战绩海报"><svg viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
+        <button class="mini-icon-btn share-btn" id="btn-share" title="约战好友"><svg viewBox="0 0 24 24"><path d="M8 10l8-5M8 14l8 5"/><circle cx="5" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/></svg></button>
         <button class="mini-icon-btn" id="btn-speed" title="倍速">1x</button>
-        <button class="mini-icon-btn settings-top-btn" id="btn-open-settings" title="设置、王朝转生与兑换码">⚙️</button>
+        <button class="mini-icon-btn settings-top-btn" id="btn-open-settings" title="设置、王朝转生与兑换码"><svg viewBox="0 0 24 24"><path d="M3 7h6m5 0h7M3 17h10m5 0h3"/><circle cx="11" cy="7" r="2.6"/><circle cx="16" cy="17" r="2.6"/></svg></button>
       </div>
     </header>
 
@@ -42,23 +47,34 @@
         <button class="elite-retry-btn hidden" id="btn-challenge-elite">⚔️ 挑战精英关</button>
       </div>
 
-      <div class="shootout-stage" id="hoop-stage">
-        <canvas id="hoop-canvas" width="420" height="162"></canvas>
+      <div class="matchup-row">
         <div class="elite-boss-strip hidden" id="elite-boss-strip"></div>
-        <button class="opp-court-pill" id="opponent-court-pill" type="button" title="当前对手球队与弱点位置">VS 🟣湖人</button>
-        <button class="tactic-court-pill" id="btn-tactic-draft" type="button" title="局内肉鸽战术卡">🃏 战术 0/6</button>
+        <button class="opp-court-pill" id="opponent-court-pill" type="button" title="当前对手球队与弱点位置"></button>
+        <button class="tactic-court-pill" id="btn-tactic-draft" type="button" title="查看推荐与调整战术卡">战术板 0/6</button>
+      </div>
+      <div class="shootout-stage" id="hoop-stage">
+        <canvas id="hoop-canvas" width="420" height="192"></canvas>
+        <div class="hoop-shield-row" id="hoop-shield-row"></div>
+        <div class="stage-clear-banner hidden" id="stage-clear-banner">
+          <div class="scb-title" id="scb-title"></div>
+          <div class="scb-sub" id="scb-sub"></div>
+        </div>
+      </div>
+      <div class="court-controls">
         <div class="court-corner-bl" id="heat-badge">🏀 x1.0</div>
         <button class="clutch-btn" id="btn-clutch" type="button" disabled>
           <span class="clutch-fill" id="clutch-fill"></span>
           <span class="clutch-label" id="clutch-label">🔥 关键时刻 0%</span>
         </button>
         <div class="court-corner-br" id="income-rate">+$0/s</div>
-        <div class="hoop-shield-row" id="hoop-shield-row"></div>
-        <div class="stage-clear-banner hidden" id="stage-clear-banner">
-          <div class="scb-title" id="scb-title">🎉 过关!</div>
-          <div class="scb-sub" id="scb-sub">+$200</div>
-        </div>
       </div>
+      <button id="live-stats" type="button" title="查看本场球员得分和最近精英战报">
+        <strong>本场数据</strong>
+        <span>命中 <b id="live-fg">0/0</b></span>
+        <span>三分 <b id="live-three">0</b></span>
+        <span>扣篮 <b id="live-dunk">0</b></span>
+        <span>绝技 <b id="live-skill">0</b></span><i>›</i>
+      </button>
     </section>
 
     <!-- 3. Slim Mission Strip -->
@@ -71,6 +87,7 @@
     <main class="bottom-workspace">
       <!-- TAB 1: 阵容 -->
       <div class="tab-content active" id="tab-lineup">
+        <div class="starters-heading"><strong>首发五虎</strong><span>点球员筛选位置</span></div>
         <div class="starting-five-strip" id="starting-five-strip"></div>
         <div class="lineup-system-bar" id="lineup-system-bar" title="点击查看全部五大阵容体系条件与效果"></div>
 
@@ -223,7 +240,7 @@
             <div class="sc-head">
               <span class="sc-icon">🚀</span>
               <div class="sc-head-text">
-                <div class="sc-title">偏好与版本 <span class="ver-chip" id="settings-ver-chip">v2.5.2</span></div>
+                <div class="sc-title">偏好与版本 <span class="ver-chip" id="settings-ver-chip">v3.1.0</span></div>
                 <div class="sc-sub">音效、震屏开关与在线热更新</div>
               </div>
             </div>
@@ -533,8 +550,19 @@
           <span class="sec-title" id="tactic-modal-title">🃏 自由战术板（0/6）</span>
           <button class="mini-icon-btn" id="btn-close-tactic">✕</button>
         </div>
-        <div class="tactic-draft-hint" id="tactic-draft-hint">全部 15 张战术卡已开放 · 点击卡片自由装备或卸下（最多同时装备 6 张）</div>
+        <div id="coach-match"></div>
+        <div id="coach-plans" class="coach-tabs">
+          <button data-plan="push">阵容推图</button>
+          <button data-plan="farm">挂机收益</button>
+          <button data-plan="elite">精英攻坚</button>
+        </div>
+        <div id="coach-tip"></div>
+        <div id="coach-effects"></div>
         <div class="tactic-choices-grid" id="tactic-choices-grid"></div>
+        <div class="coach-actions">
+          <button class="big-btn" id="btn-undo-tactic">还原选择</button>
+          <button class="big-btn primary" id="btn-use-tactic">应用战术</button>
+        </div>
       </div>
     </div>
 
@@ -585,13 +613,19 @@
           <span class="sec-title" id="er-title">📊 精英关战报</span>
           <button class="mini-icon-btn" id="btn-close-er">✕</button>
         </div>
+        <div id="report-tabs" class="coach-tabs">
+          <button data-report="current">本场数据</button>
+          <button data-report="last">最近精英关</button>
+        </div>
         <div class="er-score-banner" id="er-score-banner"></div>
         <div class="er-stats-grid" id="er-stats-grid"></div>
         <div class="er-mvp-box" id="er-mvp-box"></div>
+        <div id="er-leaders"></div>
         <div class="er-advice-box" id="er-advice-box"></div>
         <div class="er-actions">
-          <button class="big-btn secondary" id="btn-er-farm">🛡️ 回上一关发育</button>
-          <button class="big-btn primary" id="btn-er-retry">⚔️ 立即再战</button>
+          <button class="big-btn secondary" id="btn-er-farm">返回球场</button>
+          <button class="big-btn" id="btn-er-coach">调整战术</button>
+          <button class="big-btn primary" id="btn-er-retry">立即再战</button>
         </div>
       </div>
     </div>

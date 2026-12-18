@@ -41,10 +41,12 @@ import { renderGearSVG } from './gearArt.js';
 import { sound } from './audio.js';
 
 const SAVE_KEY = 'legend_pack_league_v6_199_rare';
-const APP_VERSION = '3.0.5';
-const APP_BUILD = 2026121625;
+const APP_VERSION = '3.1.0';
+const APP_BUILD = 2026121801;
 const FALLBACK_CHANGELOG = [
-  '🎨 优化球场与试衣间光效融合度：改用柔和滤色（screen）聚光渐变替代生硬光圈与矩形边框，光效与木地板自然融为一体！',
+  '球场视野扩大，战术、对位提示和关键时刻移到场边。点击本场数据查看球员得分分布。',
+  '战术板新增阵容推图、挂机收益和精英攻坚建议，可预览组合、微调后应用。',
+  '最近一次精英关战报随存档保留。对照命中和得分差距调整战术，再战同一关。',
 ];
 
 let pendingUpdateInfo = null;
@@ -75,6 +77,7 @@ function createInitialState() {
     stage: 1,
     maxStage: 1,
     pendingEliteStage: 0,
+    lastEliteReport: null,
     speed: 1,
     upgradeMult: '1',
     packMult: 1,
@@ -893,7 +896,7 @@ function openDailyModal(tab = 'signin') {
 // ================= ROGUELIKE TACTIC CARDS =================
 const TACTIC_MAP = Object.fromEntries(TACTIC_CARDS.map(c => [c.id, c]));
 
-function getTacticBonuses() {
+function getTacticBonuses(cards = state.activeTactics) {
   const b = {
     threeProb: 0, threeScore: 0, dunkScore: 0, dunkExtraStreak: 0,
     hitDelta: 0, speedBonus: 0, hotScoreBonus: 0, aceSkill: 0, aceScore: 0,
@@ -902,7 +905,7 @@ function getTacticBonuses() {
     staminaDrainMult: 0, staminaRecovMult: 0, buzzerBeater: false,
     skillChance: 0, ruleBoost: 0,
   };
-  for (const item of (state.activeTactics || [])) {
+  for (const item of cards) {
     const card = TACTIC_MAP[item.id];
     if (!card || !card.effect) continue;
     const lv = item.level >= 2 ? 2 : 1;
@@ -933,67 +936,107 @@ function getTacticBonuses() {
   return b;
 }
 
-function toggleTacticCard(cardId) {
-  const card = TACTIC_MAP[cardId];
-  if (!card) return;
-  if (!state.activeTactics) state.activeTactics = [];
-  const idx = state.activeTactics.findIndex(t => t.id === cardId);
-  if (idx !== -1) {
-    state.activeTactics.splice(idx, 1);
-    sound.playClick();
-    saveState();
-    renderTacticModal();
-    renderAllPanels();
-    showToast(`已卸下战术：【${card.name}】`);
-    return;
-  }
-  if (state.activeTactics.length >= MAX_ACTIVE_TACTICS) {
-    showToast(`最多同时装备 ${MAX_ACTIVE_TACTICS} 张战术卡，请先点击已装备卡片卸下`);
-    return;
-  }
-  state.activeTactics.push({ id: cardId, level: 1 });
-  sound.playUpgrade();
-  saveState();
-  renderTacticModal();
-  renderAllPanels();
-  showToast(`🃏 已装备战术：【${card.name}】！`);
+let draftCards = [];
+let draftPlan = '';
+let cardOrder = [];
+
+function recommendTactics(plan) {
+  const boss = getEliteBoss(Math.ceil(state.stage / 10) * 10);
+  const shooters = POSITIONS.filter(pos => PLAYER_MAP[state.lineup[pos]].style === 'three').length;
+  const outside = shooters >= 2;
+  const attack = outside ? 'tc_run_gun' : 'tc_paint_king';
+  const core = ['tc_fast_break', 'tc_team_ball', 'tc_laser_aim'];
+  if (plan === 'farm') return {
+    cards: [...core, 'tc_stamina_pro', 'tc_cash_printer', outside ? 'tc_run_gun' : 'tc_hot_killer'],
+    tip: '提高进球和过关收益，减少首发体力消耗，适合长时间挂机。',
+  };
+  if (plan === 'push') return {
+    cards: [...core, 'tc_hero_ball', attack, outside ? 'tc_gambler_3' : 'tc_hot_killer'],
+    tip: outside ? `首发有 ${shooters} 名外线手，增加三分出手和得分，注意命中率下降。`
+      : '外线手较少，用扣篮积累连击，再靠滚烫杀手提高得分。',
+  };
+  const counter = boss.threeMult > 1 ? 'tc_run_gun' : boss.dunkMult > 1 ? 'tc_paint_king'
+    : boss.clutchSplit ? 'tc_clutch_gene' : 'tc_legend_aura';
+  return {
+    cards: [...core, 'tc_boss_slayer', 'tc_buzzer_beater', counter],
+    tip: `用「${TACTIC_MAP[counter].name}」应对本关限制，${boss.clutchSplit ? '留到后半场开启关键时刻。' : '最后 8 秒由「读秒绝杀」保证命中。'}`,
+  };
 }
 
-function renderTacticModal() {
-  const owned = state.activeTactics || [];
-  const ownedIds = new Set(owned.map(t => t.id));
-  const titleEl = document.getElementById('tactic-modal-title');
-  if (titleEl) titleEl.textContent = `🃏 自由战术板（${owned.length}/${MAX_ACTIVE_TACTICS}）`;
+function draftCard(id) {
+  return state.activeTactics.find(card => card.id === id) || { id, level: 1 };
+}
 
+function renderTacticModal(sortSelected = false) {
+  const ids = new Set(draftCards.map(c => c.id));
+  const elite = Math.ceil(state.stage / 10) * 10;
+  const boss = getEliteBoss(elite);
+  document.getElementById('tactic-modal-title').textContent = `战术板 · ${ids.size}/${MAX_ACTIVE_TACTICS}　比赛暂停`;
+  document.getElementById('coach-match').textContent = `第 ${elite} 关 · ${boss.name}　${boss.modTag.split('：').pop()}`;
+  document.querySelectorAll('[data-plan]').forEach(btn => btn.setAttribute('aria-pressed', btn.dataset.plan === draftPlan));
+  document.getElementById('coach-tip').textContent = draftPlan ? recommendTactics(draftPlan).tip : '点击上方方案预览，或点卡片自由搭配。关闭不保存。';
+  const effects = getTacticBonuses(draftCards);
+  const fields = { hitDelta: '基础命中', speedBonus: '出手速度', cashMult: '基础收益', eliteScore: '精英得分' };
+  document.getElementById('coach-effects').innerHTML = Object.entries(fields).map(([key, title]) => {
+    const pct = Math.round(100 * effects[key]);
+    return `<span>${title}<b class="${pct < 0 ? 'penalty' : ''}">${pct > 0 ? '+' : ''}${pct}%</b></span>`;
+  }).join('');
   const grid = document.getElementById('tactic-choices-grid');
-  if (grid) {
-    // Show equipped tactics first, then remaining tactics
-    const sorted = [...TACTIC_CARDS].sort((a, b) => (ownedIds.has(b.id) ? 1 : 0) - (ownedIds.has(a.id) ? 1 : 0));
-    grid.innerHTML = sorted.map(c => {
-      const isEq = ownedIds.has(c.id);
-      return `
-        <button type="button" class="tactic-choice-card rar-${c.rarity} ${isEq ? 'equipped' : ''}" data-tactic="${c.id}">
-          <div class="tc-icon">${c.icon}</div>
-          <div class="tc-body">
-            <div class="tc-head">
-              <span class="tc-name">${c.name}</span>
-              <span class="tc-tag ${isEq ? 'eq-lit' : ''}">${isEq ? '✅ 已装备' : c.tag}</span>
-            </div>
-            <div class="tc-desc">${c.desc}</div>
-          </div>
-        </button>
-      `;
-    }).join('');
-    grid.querySelectorAll('[data-tactic]').forEach(btn => {
-      btn.addEventListener('click', () => toggleTacticCard(btn.dataset.tactic));
-    });
+  if (sortSelected) {
+    cardOrder = [...TACTIC_CARDS].sort((a, b) => Number(ids.has(b.id)) - Number(ids.has(a.id)));
+    grid.scrollTop = 0;
   }
+  grid.innerHTML = cardOrder.map(c => {
+    const equipped = ids.has(c.id);
+    return `<button type="button" class="tactic-choice-card ${equipped ? 'equipped' : ''}" data-tactic="${c.id}" aria-pressed="${equipped}">
+      <span class="tc-icon">${c.icon}</span>
+      <span class="tc-body">
+        <span class="tc-head"><span class="tc-name">${c.name}</span>
+          <span class="tc-tag ${equipped ? 'eq-lit' : ''}">${equipped ? '✓ 已选' : c.tag}${draftCard(c.id).level >= 2 ? ' Lv.2' : ''}</span>
+        </span>
+        <span class="tc-desc">${c.desc}</span>
+      </span>
+    </button>`;
+  }).join('');
+  document.getElementById('btn-use-tactic').textContent = `应用 ${ids.size} 张并继续`;
 }
 
 function openTacticModal() {
   sound.playClick();
-  renderTacticModal();
+  draftCards = [...state.activeTactics];
+  draftPlan = '';
+  renderTacticModal(true);
   document.getElementById('tactic-modal').classList.remove('hidden');
+}
+
+function bindTactics() {
+  document.getElementById('coach-plans').onclick = e => {
+    const plan = e.target.closest('[data-plan]')?.dataset.plan;
+    if (!plan) return;
+    draftPlan = plan;
+    draftCards = recommendTactics(plan).cards.map(draftCard);
+    renderTacticModal(true);
+  };
+  document.getElementById('tactic-choices-grid').onclick = e => {
+    const id = e.target.closest('[data-tactic]')?.dataset.tactic;
+    if (!id) return;
+    const index = draftCards.findIndex(card => card.id === id);
+    if (index >= 0) draftCards.splice(index, 1);
+    else if (draftCards.length >= MAX_ACTIVE_TACTICS) return showToast('已选满 6 张，请先取消一张');
+    else draftCards.push(draftCard(id));
+    draftPlan = '';
+    sound.playClick();
+    renderTacticModal();
+  };
+  document.getElementById('btn-undo-tactic').onclick = openTacticModal;
+  document.getElementById('btn-use-tactic').onclick = () => {
+    state.activeTactics = draftCards;
+    document.getElementById('tactic-modal').classList.add('hidden');
+    sound.playUpgrade();
+    saveState();
+    renderAllPanels();
+    showToast(`已应用 ${state.activeTactics.length} 张战术卡`);
+  };
 }
 
 // ================= STAMINA & AUTO-ROTATION =================
@@ -1071,6 +1114,13 @@ function tickBenchStaminaRecovery(dt) {
     const mod = getStaminaModifiers(st);
     el.style.width = `${Math.round(st)}%`;
     el.className = `mini-stamina-fill st-${mod.status}`;
+    el.parentElement.title = `体力 ${Math.round(st)}% (${mod.label})`;
+  });
+  document.querySelectorAll('#roster-list .roster-stamina-pill[data-pid]').forEach(el => {
+    const stamina = Math.round(getPlayerStamina(el.dataset.pid));
+    if (el.textContent === `🔋${stamina}%`) return;
+    el.textContent = `🔋${stamina}%`;
+    el.className = `roster-stamina-pill st-${getStaminaModifiers(stamina).status}`;
   });
 }
 
@@ -1403,7 +1453,8 @@ const shootout = {
   particles: [],
   popups: [],
   recentCash: [],
-  eliteStats: { shots: 0, makes: 0, threes: 0, dunks: 0, skills: 0, playerPts: {} },
+  stats: null,
+  assist: null,
 };
 
 function getHotTier(streak) {
@@ -1616,10 +1667,9 @@ function fireNextPlayerShot(forcedIdx = null, isAssistBonus = false) {
       const ringCashPct = (state.hallOfFame?.rings || 0) * 0.08 + (state.hallOfFame?.grassrootsChampion ? 0.25 : 0);
       const baseCash = cfg.baseShotCash * (1 + combo.cash + codexCashPct + ringCashPct + (tb.cashMult || 0) + (sysB.cashMult || 0)) * rebirthCashMult;
 
-      if (cfg.isBoss) {
-        shootout.eliteStats.shots += 1;
-        if (skillFired) shootout.eliteStats.skills += 1;
-      }
+      const stats = shootout.stats;
+      stats.shots++;
+      if (skillFired) stats.skills++;
 
       if (made) {
         recordDailyStat('shotsMade', 1);
@@ -1657,40 +1707,40 @@ function fireNextPlayerShot(forcedIdx = null, isAssistBonus = false) {
           if (shootout.curryThreeStreak >= 2) {
             pts = Math.round(pts * 2.0);
             shootout.curryThreeStreak = 0;
-            sigTag = `💦库日天×2 +${pts}`;
+            sigTag = '💦库日天×2';
           } else {
             shootout.curryThreeStreak += 1;
           }
         } else if (actor.id === 'sf_lebron' && skillFired) {
           shootout.lebronAuraTimer = 5.0;
-          sigTag = `👑统帅光环5s +${pts}`;
+          sigTag = '👑统帅光环5s';
         } else if (isKobeMambaTime) {
           pts = Math.round(pts * 2.0);
-          sigTag = `🐍曼巴绝杀×2 +${pts}`;
+          sigTag = '🐍曼巴绝杀×2';
         } else if (actor.id === 'c_shaq' && shotType === 'dunk') {
           pts = Math.round(pts * 1.35);
-          sigTag = `🦈禁区霸主 +${pts}`;
+          sigTag = '🦈禁区霸主';
         } else if (isMjGodMode) {
           pts = Math.round(pts * 1.50);
-          sigTag = `🐐神之领域 +${pts}`;
+          sigTag = '🐐神之领域';
         } else if (actor.id === 'sf_kd' && shotType === 'three') {
           pts = Math.round(pts * 1.25);
-          if (skillFired) sigTag = `💀死神干拔 +${pts}`;
+          if (skillFired) sigTag = '💀死神干拔';
         } else if (actor.id === 'pf_giannis' && shotType === 'dunk') {
           const gBonus = Math.min(0.60, shootout.streak * 0.05);
           pts = Math.round(pts * (1 + gBonus));
-          if (gBonus >= 0.25) sigTag = `🦌欧洲步暴扣 +${pts}`;
+          if (gBonus >= 0.25) sigTag = '🦌欧洲步暴扣';
         } else if (actor.id === 'sf_hhw' && shotType === 'three') {
           pts = Math.round(pts * 1.35);
-          if (skillFired) sigTag = `🎯老胡神射 +${pts}`;
+          if (skillFired) sigTag = '🎯老胡神射';
         } else if (actor.id === 'sg_hxy' && skillFired) {
           for (const id of Object.values(state.lineup)) setPlayerStamina(id, getPlayerStamina(id) + 8);
-          sigTag = `⚡老霍回体 +${pts}`;
+          sigTag = '⚡老霍回体';
         } else if (actor.id === 'c_jokic' && skillFired && !isAssistBonus) {
-          sigTag = `🃏约老师策应 +${pts}`;
+          sigTag = '🃏约老师策应';
           const mates = [0, 1, 2, 3, 4].filter(i => i !== idx);
           const mateIdx = mates[Math.floor(Math.random() * mates.length)];
-          setTimeout(() => { if (shootout.pausedTimer <= 0) fireNextPlayerShot(mateIdx, true); }, 170);
+          shootout.assist = { idx: mateIdx, delay: 0.17 };
         }
 
         if (opp) {
@@ -1732,12 +1782,10 @@ function fireNextPlayerShot(forcedIdx = null, isAssistBonus = false) {
         }
 
         shootout.score += pts;
-        if (cfg.isBoss) {
-          shootout.eliteStats.makes += 1;
-          if (shotType === 'three') shootout.eliteStats.threes += 1;
-          else shootout.eliteStats.dunks += 1;
-          shootout.eliteStats.playerPts[actor.id] = (shootout.eliteStats.playerPts[actor.id] || 0) + pts;
-        }
+        stats.makes++;
+        if (shotType === 'three') stats.threes++;
+        else stats.dunks++;
+        stats.playerPts[actor.id] = (stats.playerPts[actor.id] || 0) + pts;
         recordCash(earned);
         shootout.netSwish = 1.0;
         if (shotType === 'dunk' || putbackSaved) shootout.rimFlex = 1.0;
@@ -1757,7 +1805,7 @@ function fireNextPlayerShot(forcedIdx = null, isAssistBonus = false) {
           : putbackSaved
           ? `🐍补扣 +${pts}`
           : sigTag
-          ? sigTag
+          ? `${sigTag} +${pts}`
           : isAssistBonus
           ? `🃏策应快攻 +${pts}`
           : followup
@@ -1769,8 +1817,8 @@ function fireNextPlayerShot(forcedIdx = null, isAssistBonus = false) {
           : combo.trioActive
           ? `🔥+${pts}`
           : `+${pts}`;
-        spawnPopup(HOOP_X + (Math.random() - 0.5) * 44, HOOP_Y + 6, popTxt, (laodaoPutback || sigTag || isTrioShot || skillFired || followup) ? '#fde047' : '#38bdf8');
-        spawnPopup(HOOP_X + (Math.random() - 0.5) * 34, HOOP_Y + 24, `+${formatMoney(earned)}`, '#4ade80');
+        spawnPopup(97, 45, popTxt, (laodaoPutback || sigTag || isTrioShot || skillFired || followup) ? '#fde047' : '#f8fafc');
+        spawnPopup(323, 45, `+${formatMoney(earned)}`, '#4ade80');
 
         if (shootout.score >= cfg.targetScore) handleStageClear(cfg, team, combo);
       } else {
@@ -1784,9 +1832,9 @@ function fireNextPlayerShot(forcedIdx = null, isAssistBonus = false) {
         if (rules.brick_cash) {
           const bc = Math.round(baseCash * rules.brick_cash * 1.3);
           recordCash(bc);
-          spawnPopup(HOOP_X, HOOP_Y + 14, `吸金+${formatMoney(bc)}`, '#fde047');
+          spawnPopup(323, 45, `吸金+${formatMoney(bc)}`, '#fde047');
         } else {
-          spawnPopup(HOOP_X, HOOP_Y + 14, shieldSaved ? '🛡️保连' : '打铁', shieldSaved ? '#38bdf8' : '#fb7185');
+          spawnPopup(97, 45, shieldSaved ? '🛡️保连' : '打铁', shieldSaved ? '#38bdf8' : '#fb7185');
         }
 
         if (!shieldSaved) {
@@ -1820,6 +1868,7 @@ function handleStageClear(cfg, team, combo) {
   const dropped = cfg.isBoss ? true : Math.random() < dropChance;
   if (dropped) dropRareGearCard(cfg.stageNum, Boolean(team?.hasDynastyZone) || Boolean(cfg.boss?.gearQualityBoost), cfg.isBoss);
   if (cfg.isBoss) {
+    state.lastEliteReport = captureReport('won');
     for (const id of Object.values(state.lineup)) setPlayerStamina(id, getPlayerStamina(id) + 40);
   }
 
@@ -1841,7 +1890,7 @@ function handleStageClear(cfg, team, combo) {
     state.stage += 1;
   }
   if (state.stage > (state.maxStage || 1)) state.maxStage = state.stage;
-  shootout.pausedTimer = 1.45;
+  shootout.pausedTimer = cfg.isBoss ? 1.45 : 0.85;
   saveState();
   renderPackShop();
   updateHUD();
@@ -1850,53 +1899,137 @@ function handleStageClear(cfg, team, combo) {
 
 function resetStageRound() {
   shootout.score = 0;
+  shootout.pausedTimer = 0;
+  shootout.shotCooldown = 0;
+  shootout.assist = null;
+  shootout.passes = [];
   shootout.timeLeft = getStageConfig(state.stage).duration;
   shootout.balls = [];
-  shootout.eliteStats = { shots: 0, makes: 0, threes: 0, dunks: 0, skills: 0, playerPts: {} };
+  shootout.stats = { stage: state.stage, shots: 0, makes: 0, threes: 0, dunks: 0, skills: 0, playerPts: {} };
   document.getElementById('stage-clear-banner').classList.add('hidden');
   updateShootoutHUD();
 }
 
-function openEliteReportModal(failedStage, cfg, finalScore, stats) {
-  const modal = document.getElementById('elite-report-modal');
-  if (!modal) return;
-  const gap = Math.max(1, cfg.targetScore - finalScore);
-  const acc = stats.shots > 0 ? Math.round((stats.makes / stats.shots) * 100) : 0;
-
-  let mvpId = null, mvpPts = 0;
-  for (const [pid, pts] of Object.entries(stats.playerPts || {})) {
-    if (pts > mvpPts) { mvpPts = pts; mvpId = pid; }
-  }
-  const mvpPlayer = mvpId ? PLAYER_MAP[mvpId] : null;
-
-  document.getElementById('er-title').textContent = `📊 第 ${failedStage} 精英关战报`;
-  document.getElementById('er-score-banner').innerHTML = `
-    <div class="er-score-main">🏀 ${formatCompactNum(finalScore)} / ${formatCompactNum(cfg.targetScore)} 分</div>
-    <div class="er-score-gap">⏳ 超时未过关 · 仅差 ${formatCompactNum(gap)} 分（已退回第 ${failedStage - 1} 关发育）</div>
-  `;
-  document.getElementById('er-stats-grid').innerHTML = `
-    <div class="er-stat-cell"><span>投篮命中率</span><b>${acc}%</b></div>
-    <div class="er-stat-cell"><span>命中三分</span><b>${stats.threes}</b></div>
-    <div class="er-stat-cell"><span>命中扣篮</span><b>${stats.dunks}</b></div>
-    <div class="er-stat-cell"><span>绝技触发</span><b>${stats.skills}次</b></div>
-  `;
-  document.getElementById('er-mvp-box').textContent = mvpPlayer
-    ? `⭐ 本场队内得分王：${mvpPlayer.name}（贡献 +${formatCompactNum(mvpPts)} 分）`
-    : '⭐ 建议先升级首发球星再发起挑战';
-
-  const tips = [];
-  if (cfg.boss?.counterHint) tips.push(`🎯 克制思路：${cfg.boss.counterHint}`);
-  if (acc < 68) tips.push('💡 本场命中率偏低：注意保持首发体力充沛，或装备「精准制导」战术卡 / 均衡全能体系');
-  else if (gap / cfg.targetScore <= 0.2) tips.push('💡 差距很小！留满「🔥 关键时刻」进场，或再升 1~2 级主力即可稳过！');
-  else tips.push('💡 建议先在第 ' + (failedStage - 1) + ' 关挂机升级主力、穿戴/打造护具词条后再战');
-  document.getElementById('er-advice-box').innerHTML = tips.join('<br/>');
-
-  modal.classList.remove('hidden');
+function captureReport(result) {
+  return {
+    ...shootout.stats, score: shootout.score, result, playerPts: { ...shootout.stats.playerPts },
+    cards: state.activeTactics.map(card => card.id),
+  };
 }
 
-// ================= DRAW HALF-COURT (HiDPI CRISP SCALING OF 420x162 LOGICAL COURT) =================
+let currentReport;
+function openReport(tab) {
+  currentReport = captureReport(shootout.pausedTimer > 0 ? 'won' : 'live');
+  const last = document.querySelector('[data-report="last"]');
+  last.disabled = !state.lastEliteReport;
+  renderReport(tab);
+  document.getElementById('elite-report-modal').classList.remove('hidden');
+}
+
+function renderReport(tab) {
+  const stats = tab === 'last' ? state.lastEliteReport : currentReport;
+  const cfg = getStageConfig(stats.stage);
+  const won = stats.result === 'won';
+  const lost = stats.result === 'lost';
+  const retry = lost && state.pendingEliteStage === stats.stage && state.stage < stats.stage;
+  const gap = Math.max(0, cfg.targetScore - stats.score);
+  const acc = stats.shots ? Math.round(stats.makes * 100 / stats.shots) : 0;
+  const opponent = cfg.boss || getStageOpponent(stats.stage);
+  document.querySelectorAll('[data-report]').forEach(btn => btn.setAttribute('aria-pressed', btn.dataset.report === tab));
+  document.getElementById('er-title').textContent = `第 ${stats.stage} 关 · ${opponent.name}`;
+  const banner = document.getElementById('er-score-banner');
+  banner.classList.toggle('success', won);
+  banner.classList.toggle('live', !won && !lost);
+  banner.innerHTML = `
+    <div class="er-score-main">${formatCompactNum(stats.score)} / ${formatCompactNum(cfg.targetScore)} 分</div>
+    <div class="er-score-gap">${won ? '挑战成功' : (lost ? '挑战超时' : '打开时快照') + ' · 还差 ' + formatCompactNum(gap) + ' 分'}</div>`;
+  document.getElementById('er-stats-grid').innerHTML = `
+    <div class="er-stat-cell"><span>命中 / 出手</span><b>${stats.makes}/${stats.shots}</b></div>
+    <div class="er-stat-cell"><span>三分命中</span><b>${stats.threes}</b></div>
+    <div class="er-stat-cell"><span>扣篮命中</span><b>${stats.dunks}</b></div>
+    <div class="er-stat-cell"><span>绝技触发</span><b>${stats.skills}</b></div>`;
+  const leaders = Object.entries(stats.playerPts).filter(([id]) => PLAYER_MAP[id]).sort((a, b) => b[1] - a[1]);
+  const top = leaders.filter(([, pts]) => pts === leaders[0][1]).map(([id]) => PLAYER_MAP[id].name);
+  document.getElementById('er-mvp-box').textContent = leaders.length
+    ? `命中率 ${acc}%　·　${top.length > 1 ? '并列' : ''}得分王 ${top.join('、')}` : '本场尚未得分';
+  document.getElementById('er-leaders').innerHTML = leaders.map(([id, pts]) => `
+    <div><span>${PLAYER_MAP[id].name}</span><i><b style="width:${Math.min(100, pts / stats.score * 100)}%"></b></i>
+    <strong>${formatPower(pts)}</strong></div>`).join('');
+  const tips = cfg.boss ? [cfg.boss.modTag] :
+    [`主攻 ${opponent.weakPos}（得分 +22%），避开 ${opponent.strongPos}（得分 −12%）。`];
+  if (lost) {
+    const cards = stats.cards || [];
+    if (acc < 68) tips.push(cards.includes('tc_laser_aim') ? '命中率偏低，检查首发体力，及时轮换。' : '命中率偏低，试试「精准制导」。');
+    if (cfg.boss.threeMult > 1) tips.push(cards.includes('tc_run_gun') ? '优先上阵外线射手。' : '试试「跑轰三分雨」增加三分出手。');
+    else if (cfg.boss.dunkMult > 1) tips.push(cards.includes('tc_paint_king') ? '优先上阵内线扣将。' : '换上扣将，搭配「禁区统治」。');
+    else if (cfg.boss.clutchSplit) tips.push('把关键时刻留到后 10 秒。');
+    else if (!cards.includes('tc_buzzer_beater')) tips.push('用「读秒绝杀」争取最后 8 秒的必中加成。');
+    if (gap > cfg.targetScore * 0.3) tips.push('分差较大，先提升主力等级或补齐护具。');
+    else if (!cfg.boss.clutchSplit) tips.push('蓄满关键时刻再挑战。');
+  }
+  document.getElementById('er-advice-box').textContent = tips.join(' ');
+  document.getElementById('btn-er-retry').classList.toggle('hidden', !retry);
+  document.getElementById('btn-er-farm').textContent = retry ? '继续挂机' : '返回球场';
+}
+
+// The upper 20 units are reserved for the sideline. Keep the original shot coordinates.
 const COURT_W = 420;
-const COURT_H = 162;
+const COURT_H = 192;
+const hardwood = document.createElement('canvas');
+
+function paintHardwood() {
+  hardwood.width = canvas.width;
+  hardwood.height = canvas.height;
+  const c = hardwood.getContext('2d');
+  c.scale(canvas.width / COURT_W, canvas.height / COURT_H);
+  c.fillStyle = '#101e39';
+  c.fillRect(0, 0, 420, 20);
+  c.font = 'italic 900 11px Arial';
+  c.textAlign = 'center';
+  c.fillStyle = '#fff5dc';
+  c.fillText('POCKET  ALL-STAR', 210, 14);
+  for (let i = 0; i < 2; i++) {
+    c.save();
+    c.translate(i * 420, 0);
+    if (i) c.scale(-1, 1);
+    c.fillStyle = '#ff7838';
+    c.fill(new Path2D('M0 0H56L39 20H0Z'));
+    for (let x = 58; x < 140; x += 9) {
+      c.strokeStyle = x < 85 ? '#ff9a52' : '#315b9c';
+      c.lineWidth = 4;
+      c.beginPath(); c.moveTo(x, 4); c.lineTo(x - 10, 16); c.stroke();
+    }
+    c.restore();
+  }
+  c.translate(0, 20);
+  const maple = c.createLinearGradient(0, 0, 0, 172);
+  maple.addColorStop(0, '#cb7a40'); maple.addColorStop(1, '#ffc27e');
+  c.fillStyle = maple;
+  c.fillRect(0, 0, 420, 172);
+  for (let row = 0; row < 22; row++) {
+    for (let i = -1; i < 6; i++) {
+      const x = i * 84 + (row * 29) % 84;
+      c.fillStyle = (row * 3 + i * 2) % 5 < 2 ? '#8f3e2019' : '#fff3ba22';
+      c.fillRect(x, row * 8, 83.4, 7.5);
+    }
+  }
+  c.strokeStyle = '#fff2d7';
+  c.lineWidth = 1.9;
+  c.strokeRect(9, 7, 402, 159);
+  c.fillStyle = '#214577';
+  c.fillRect(158, 7, 104, 73);
+  c.strokeRect(158, 7, 104, 73);
+  c.stroke(new Path2D('M158 80C158 123 262 123 262 80M191 34C191 56 229 56 229 34M39 7V54C56 190 364 190 381 54V7'));
+  c.setLineDash([5, 4]);
+  c.stroke(new Path2D('M158 80C158 37 262 37 262 80'));
+  c.setLineDash([]);
+  for (let y = 40; y <= 70; y += 10) {
+    c.fillStyle = '#fff2d7';
+    c.fillRect(152, y, 6, 2); c.fillRect(262, y, 6, 2);
+  }
+  c.fillStyle = '#9b4c274d';
+  c.fillText('★  ★  ★', 98, 146); c.fillText('★  ★  ★', 322, 146);
+}
 
 function syncHiDPICanvas() {
   const rect = canvas.getBoundingClientRect();
@@ -1908,6 +2041,7 @@ function syncHiDPICanvas() {
     canvas.width = targetW;
     canvas.height = targetH;
   }
+  if (hardwood.width !== targetW || hardwood.height !== targetH) paintHardwood();
 }
 
 function drawShootoutCanvas(dt) {
@@ -1915,26 +2049,8 @@ function drawShootoutCanvas(dt) {
   const W = COURT_W, H = COURT_H;
   hctx.setTransform(canvas.width / COURT_W, 0, 0, canvas.height / COURT_H, 0, 0);
 
-  // Rich hardwood planks
-  hctx.fillStyle = '#cc7f40';
-  hctx.fillRect(0, 0, W, H);
-  for (let y = 0; y < H; y += 14) {
-    hctx.fillStyle = (y / 14) % 2 === 0 ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.055)';
-    hctx.fillRect(0, y, W, 14);
-  }
-
-  // Painted key & court lines
-  hctx.fillStyle = '#1e3a8a';
-  hctx.fillRect(HOOP_X - 52, 8, 104, 72);
-  hctx.strokeStyle = 'rgba(255,255,255,0.92)';
-  hctx.lineWidth = 2.4;
-  hctx.strokeRect(10, 8, W - 20, H - 14);
-  hctx.strokeRect(HOOP_X - 52, 8, 104, 72);
-  // Restricted area arc
-  hctx.beginPath(); hctx.arc(HOOP_X, HOOP_Y + 2, 18, 0.1 * Math.PI, 0.9 * Math.PI); hctx.stroke();
-  // Free-throw circle & 3-point arc
-  hctx.beginPath(); hctx.arc(HOOP_X, 80, 32, 0, Math.PI); hctx.stroke();
-  hctx.beginPath(); hctx.arc(HOOP_X, 32, 134, 0.14 * Math.PI, 0.86 * Math.PI); hctx.stroke();
+  hctx.drawImage(hardwood, 0, 0, W, H);
+  hctx.translate(0, 20);
 
   // Natural arena overhead spotlight & subtle hardwood vignette
   const spotGrad = hctx.createRadialGradient(HOOP_X, 66, 24, HOOP_X, 86, 250);
@@ -1986,11 +2102,11 @@ function drawShootoutCanvas(dt) {
   // Backboard & Rim with Dunk Flex recoil
   const flexY = Math.sin(shootout.rimFlex * Math.PI * 3) * shootout.rimFlex * 3.5;
   shootout.rimFlex = Math.max(0, shootout.rimFlex - dt * 4.0);
-  hctx.fillStyle = '#f8fafc'; hctx.strokeStyle = '#090c18'; hctx.lineWidth = 2.4;
-  hctx.fillRect(HOOP_X - 24, 13 + flexY * 0.4, 48, 8);
-  hctx.strokeRect(HOOP_X - 24, 13 + flexY * 0.4, 48, 8);
-  hctx.strokeStyle = '#ef4444'; hctx.lineWidth = 1.4;
-  hctx.strokeRect(HOOP_X - 9, 15 + flexY * 0.4, 18, 5);
+  hctx.fillStyle = '#afd9ffce'; hctx.strokeStyle = '#101831'; hctx.lineWidth = 3;
+  hctx.fillRect(HOOP_X - 26, 5 + flexY * 0.4, 52, 21);
+  hctx.strokeRect(HOOP_X - 26, 5 + flexY * 0.4, 52, 21);
+  hctx.strokeStyle = '#fff'; hctx.lineWidth = 1.6;
+  hctx.strokeRect(HOOP_X - 9, 14 + flexY * 0.4, 18, 11);
 
   const wobble = Math.sin(shootout.netSwish * Math.PI * 5) * shootout.netSwish * 4.5;
   shootout.netSwish = Math.max(0, shootout.netSwish - dt * 2.8);
@@ -2011,7 +2127,7 @@ function drawShootoutCanvas(dt) {
   hctx.strokeStyle = '#ff5722'; hctx.lineWidth = 3.5; hctx.stroke();
 
   const team = getTeamComputed();
-  const cfg = getStageConfig(state.stage);
+  const cfg = getStageConfig(shootout.stats.stage);
 
   // Draw 3 animated Boss Defenders during 20s Elite Boss stages!
   if (cfg.isBoss && shootout.defenders) {
@@ -2072,11 +2188,16 @@ function drawShootoutCanvas(dt) {
   }
   drawList.sort((a, b) => a.py - b.py);
   for (const d of drawList) {
+    hctx.save();
+    hctx.translate(d.px, d.py);
+    hctx.scale(1.18, 1.18);
+    hctx.translate(-d.px, -d.py);
     drawMiniShooter(
       d.px, d.py - d.lift, d.py,
       d.m.player, d.m.stats.gradeObj.tier, time, d.pose,
       d.m.owned?.gear || null, d.m.stats.bestSetSeries || null, d.m.stats.bestSetCount || 0
     );
+    hctx.restore();
   }
 
   // Live crisp pass trails between teammates
@@ -2136,9 +2257,9 @@ function drawShootoutCanvas(dt) {
   hctx.globalAlpha = 1;
 
   for (let i = shootout.popups.length - 1; i >= 0; i--) {
-    const pop = shootout.popups[i]; pop.life -= dt;
+    const pop = shootout.popups[i]; pop.life -= dt * state.speed;
     if (pop.life <= 0) { shootout.popups.splice(i, 1); continue; }
-    pop.y -= 24 * dt;
+    pop.y -= 30 * dt * state.speed;
     hctx.save(); hctx.globalAlpha = Math.min(1, pop.life / 0.3);
     hctx.font = '900 12.5px "PingFang SC", sans-serif'; hctx.textAlign = 'center';
     hctx.lineWidth = 3.2; hctx.strokeStyle = '#090c18'; hctx.strokeText(pop.text, pop.x, pop.y);
@@ -2434,12 +2555,17 @@ let uiAccum = 0;
 function mainLoop(now) {
   const rawDt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
+  if (!document.getElementById('tactic-modal').classList.contains('hidden') ||
+      (state.stage % 10 === 0 && !document.getElementById('elite-report-modal').classList.contains('hidden'))) {
+    requestAnimationFrame(mainLoop);
+    return;
+  }
 
-  if (shootout.clutchTimer > 0) {
+  if (shootout.pausedTimer <= 0 && shootout.clutchTimer > 0) {
     // Sync Clutch Time clock with game speed so 4x speed doesn't extend in-game Clutch duration
     shootout.clutchTimer = Math.max(0, shootout.clutchTimer - rawDt * state.speed);
   }
-  if (shootout.lebronAuraTimer > 0) {
+  if (shootout.pausedTimer <= 0 && shootout.lebronAuraTimer > 0) {
     shootout.lebronAuraTimer = Math.max(0, shootout.lebronAuraTimer - rawDt * state.speed);
   }
 
@@ -2452,20 +2578,27 @@ function mainLoop(now) {
       shootout.timeLeft -= rawDt * state.speed;
       if (shootout.timeLeft <= 0) {
         const failedElite = state.stage;
-        const snapScore = shootout.score;
-        const snapStats = { ...shootout.eliteStats, playerPts: { ...shootout.eliteStats.playerPts } };
+        state.lastEliteReport = captureReport('lost');
         state.pendingEliteStage = failedElite;
         state.stage = Math.max(1, failedElite - 1);
         saveState();
         spawnPopup(HOOP_X, HOOP_Y + 26, `⏳ 精英关未过 · 回第${state.stage}关挂机`, '#fb7185');
         resetStageRound();
-        openEliteReportModal(failedElite, cfg, snapScore, snapStats);
+        openReport('last');
       }
     }
     const clutchSpeedMult = shootout.clutchTimer > 0 ? 2.0 : 1.0;
+    if (shootout.assist && (shootout.assist.delay -= rawDt * state.speed) <= 0) {
+      const { idx } = shootout.assist;
+      shootout.assist = null;
+      fireNextPlayerShot(idx, true);
+    }
     const speedMult = (1 + (getComboBonuses().speedBonus || 0) + (getTacticBonuses().speedBonus || 0) + (getTeamComputed().sysB?.speedBonus || 0)) * clutchSpeedMult;
     shootout.shotCooldown += rawDt * state.speed * speedMult;
-    if (shootout.shotCooldown >= shootout.shotInterval) { shootout.shotCooldown = 0; fireNextPlayerShot(); }
+    while (shootout.shotCooldown >= shootout.shotInterval) {
+      shootout.shotCooldown -= shootout.shotInterval;
+      fireNextPlayerShot();
+    }
   }
 
   uiAccum += rawDt;
@@ -4300,7 +4433,12 @@ function triggerOfflineModal(sec) {
 
 // ================= UI RENDERERS =================
 function updateShootoutHUD() {
-  const cfg = getStageConfig(state.stage);
+  const stats = shootout.stats;
+  const cfg = getStageConfig(stats.stage);
+  document.getElementById('live-fg').textContent = `${stats.makes}/${stats.shots}`;
+  document.getElementById('live-three').textContent = stats.threes;
+  document.getElementById('live-dunk').textContent = stats.dunks;
+  document.getElementById('live-skill').textContent = stats.skills;
   const pill = document.getElementById('stage-pill');
   pill.textContent = cfg.isBoss ? `👑 第${cfg.stageNum}精英关` : `第 ${cfg.stageNum} 关`;
   pill.classList.toggle('boss-stage', cfg.isBoss);
@@ -4365,7 +4503,7 @@ function updateShootoutHUD() {
       clutchBtn.disabled = true;
       clutchBtn.classList.remove('ready');
       clutchBtn.classList.add('active');
-      clutchFill.style.width = `${Math.min(100, (shootout.clutchTimer / 5) * 100)}%`;
+      clutchFill.style.width = `${Math.min(100, (shootout.clutchTimer / shootout.clutchDuration) * 100)}%`;
       clutchLabel.textContent = `🔥 关键时刻 ${shootout.clutchTimer.toFixed(1)}s`;
       if (hoopStage) hoopStage.classList.add('clutch-active');
     } else if (shootout.clutchCharge >= 100) {
@@ -4391,16 +4529,15 @@ function updateShootoutHUD() {
   const tacBtn = document.getElementById('btn-tactic-draft');
   if (tacBtn) {
     const cnt = (state.activeTactics || []).length;
-    tacBtn.classList.toggle('draft-ready', cnt === 0);
-    tacBtn.textContent = `🃏 战术 ${cnt}/${MAX_ACTIVE_TACTICS}`;
+    tacBtn.textContent = `战术板 ${cnt}/${MAX_ACTIVE_TACTICS}　›`;
   }
 
   const oppPill = document.getElementById('opponent-court-pill');
   if (oppPill) {
-    const opp = getStageOpponent(state.stage);
+    const opp = getStageOpponent(cfg.stageNum);
     if (opp) {
       oppPill.classList.remove('hidden');
-      oppPill.textContent = `VS ${opp.icon}${opp.name.slice(-2)} · 弱:${opp.weakPos}`;
+      oppPill.textContent = `VS  ${opp.name}　${opp.weakPos} +22%　${opp.strongPos} −12%`;
       oppPill.style.borderColor = opp.color;
     } else {
       oppPill.classList.add('hidden');
@@ -4533,6 +4670,7 @@ function renderStartingFiveStrip() {
       <span class="mini-pos">${pos}</span>
       <button type="button" class="mini-lock-btn ${isLocked ? 'locked' : ''}" title="${isLocked ? '点击解锁该位置' : '点击锁定该位置'}">${isLocked ? '🔒' : '🔓'}</button>
       ${renderFramedPlayer(m.player, { gradeId: m.stats.gradeObj.id, zone: Boolean(m.stats.zoneSeries), lv: m.owned.level })}
+      <span class="starter-name">${m.player.name}</span>
       <div class="mini-ovr">⚡${formatPower(m.eff.power)}</div>
       <div class="mini-stamina-track" title="体力 ${Math.round(stam)}% (${stMod.label})"><div class="mini-stamina-fill st-${stMod.status}" data-pid="${m.id}" style="width:${Math.round(stam)}%"></div></div>
     `;
@@ -4576,6 +4714,7 @@ function activateClutchTime() {
   const tb = getTacticBonuses();
   const dur = Math.round((5.0 + (tb.clutchDur || 0)) * 10) / 10;
   shootout.clutchCharge = 0;
+  shootout.clutchDuration = dur;
   shootout.clutchTimer = dur;
   recordDailyStat('clutchUsed', 1);
   for (const id of Object.values(state.lineup)) setPlayerStamina(id, getPlayerStamina(id) + 30);
@@ -4694,9 +4833,10 @@ function renderRosterList() {
         <div class="roster-name" style="color:${stats.gradeObj.color}">${player.name}<span class="lv-inline">Lv.${owned.level}</span></div>
         <div class="roster-sub-row">
           <span class="ovr-chip">⚡${formatPower(stats.power)}</span>
-          <span class="roster-stamina-pill st-${stMod.status}">🔋${stam}%</span>
+          <span class="roster-stamina-pill st-${stMod.status}" data-pid="${id}">🔋${stam}%</span>
           ${gearPill}
         </div>
+        <div class="roster-trait">${POSITION_NAMES[player.pos]} · ${player.skill?.name || (player.style === 'three' ? '外线投手' : player.style === 'dunk' ? '内线扣将' : '攻守均衡')}</div>
       </div>
       <div class="roster-actions">
         <button class="card-btn lvlup" data-pid="${id}" ${plan.affordable ? '' : 'disabled'}>⬆️ ${plan.levels > 1 ? `+${plan.levels} ` : ''}${formatMoney(plan.cost)}</button>
@@ -5271,6 +5411,7 @@ function performRebirth() {
   state.stage = 1;
   state.pendingEliteStage = 0;
   state.cash = 180;
+  state.lastEliteReport = null;
   state.activeTactics = [];
   state.pendingTacticDrafts = 0;
   state.tacticDraftPool = [];
@@ -5867,6 +6008,7 @@ function bindEvents() {
   if (doSignBtn) doSignBtn.addEventListener('click', () => claimDailySignIn());
 
   const tacticPillBtn = document.getElementById('btn-tactic-draft');
+  bindTactics();
   if (tacticPillBtn) tacticPillBtn.addEventListener('click', () => openTacticModal());
   const closeTacticBtn = document.getElementById('btn-close-tactic');
   if (closeTacticBtn) closeTacticBtn.addEventListener('click', () => { sound.playClick(); document.getElementById('tactic-modal').classList.add('hidden'); });
@@ -5885,7 +6027,7 @@ function bindEvents() {
   // v2.9.0 Opponent Matchup Pill & 3-Point Contest Mini-Game
   const oppPillBtn = document.getElementById('opponent-court-pill');
   if (oppPillBtn) oppPillBtn.addEventListener('click', () => {
-    const opp = getStageOpponent(state.stage);
+    const opp = getStageOpponent(shootout.stats.stage);
     if (!opp) return;
     sound.playClick();
     showToast(`🏟️ 对手：${opp.icon}${opp.name}（${opp.styleTag}）｜强点 ${opp.strongPos} (-12%) · 弱点 ${opp.weakPos} (+22%)`);
@@ -5904,6 +6046,15 @@ function bindEvents() {
     document.getElementById('elite-report-modal').classList.add('hidden');
   };
   const erCloseBtn = document.getElementById('btn-close-er');
+  document.getElementById('live-stats').onclick = () => openReport('current');
+  document.getElementById('report-tabs').onclick = event => {
+    if (event.target.dataset.report) renderReport(event.target.dataset.report);
+  };
+  document.getElementById('btn-er-coach').onclick = () => {
+    closeErModal();
+    openTacticModal();
+    if (state.pendingEliteStage || state.stage % 10 === 0) document.querySelector('[data-plan="elite"]').click();
+  };
   if (erCloseBtn) erCloseBtn.addEventListener('click', closeErModal);
   const erFarmBtn = document.getElementById('btn-er-farm');
   if (erFarmBtn) erFarmBtn.addEventListener('click', closeErModal);

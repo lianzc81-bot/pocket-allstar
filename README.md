@@ -6,7 +6,7 @@
 
 [![Online Demo](https://img.shields.io/badge/立即开玩-Cloudflare_Pages-f97316?style=for-the-badge&logo=cloudflare&logoColor=white)](https://legend-pack-league.pages.dev)
 [![Android APK](https://img.shields.io/badge/Android_APK-下载安装包-22c55e?style=for-the-badge&logo=android&logoColor=white)](https://github.com/lianzc81-bot/pocket-allstar/releases/latest)
-[![Version](https://img.shields.io/badge/Version-v3.0.5-3b82f6?style=for-the-badge)](./version.json)
+[![Version](https://img.shields.io/badge/Version-v3.1.0-3b82f6?style=for-the-badge)](./version.json)
 [![Players](https://img.shields.io/badge/全明星图鉴-100_位球星-10b981?style=for-the-badge)](./球员名单.md)
 
 [🎮 在线试玩](https://legend-pack-league.pages.dev) · [📱 安卓 APK 下载](https://github.com/lianzc81-bot/pocket-allstar/releases/latest) · [📸 截图预览](#-游戏截图预览) · [📋 100人球员名单](./球员名单.md) · [✨ 核心玩法](#-核心玩法)
@@ -170,6 +170,11 @@ python -m http.server 8080
 ---
 
 ## 📝 近期更新日志
+
+### `v3.1.0`
+- **场边战术板**。从 15 张卡中自由选配，或预览「阵容推图」「挂机收益」「精英攻坚」三种组合。选卡时暂停比赛，应用后生效，直接关闭则保留原方案。
+- **本场数据**。球场下方实时显示命中、出手、三分、扣篮和绝技。点击查看打开时的球员得分分布，切换到「最近精英关」可复盘最近一次胜负。
+- **精英备战**。战报按对手、命中率、终场战术和分差提供建议。失败后可调整战术再挑战。最近一份精英战报随原存档保存，王朝转生时清除。
 
 ### `v3.0.5`
 - **🎨 球场与试衣间光效自然融合**：新增球馆顶灯柔和暗角，所有篮筐热手光、SSR 闪光、詹姆斯统帅光环与套装能量光均改为 `screen` 滤色聚光渐变，彻底消除生硬矩形和贴片感
