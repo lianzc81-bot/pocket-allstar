@@ -87,16 +87,42 @@
     <main class="bottom-workspace">
       <!-- TAB 1: 阵容 -->
       <div class="tab-content active" id="tab-lineup">
-        <div class="starters-heading"><strong>首发五虎</strong><span>点球员筛选位置</span></div>
-        <div class="starting-five-strip" id="starting-five-strip"></div>
-        <div class="lineup-system-bar" id="lineup-system-bar" title="点击查看全部五大阵容体系条件与效果"></div>
+        <div class="roster-nav">
+          <button type="button" id="toggle-starters" aria-controls="starters-panel" aria-expanded="false">首发<span class="fold-arrow"></span></button>
+          <button type="button" id="compact-systems" aria-label="阵容体系"></button>
+          <div class="roster-scope">
+            <button type="button" data-scope="all" aria-pressed="true">全部</button>
+            <button type="button" data-scope="bench" aria-pressed="false">替补</button>
+          </div>
+          <select id="roster-position" aria-label="按位置筛选">
+            <option value="ALL">位置</option>
+            <option>PG</option><option>SG</option><option>SF</option><option>PF</option><option>C</option>
+          </select>
+          <button type="button" id="toggle-roster" aria-pressed="false">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5M8 17H3v-5"/></svg>
+            <span>大名单</span>
+          </button>
+        </div>
+        <div id="roster-tools" hidden>
+          <input type="search" id="roster-query" aria-label="查找球员" placeholder="搜索球员、绰号或球衣号" autocomplete="off"/>
+          <select id="roster-sort" aria-label="球员排序">
+            <option value="starter">首发优先</option>
+            <option value="power">战力最高</option>
+            <option value="grade">品级最高</option>
+            <option value="stamina">体力最高</option>
+          </select>
+          <span id="roster-count"></span>
+        </div>
+        <div id="starters-panel" hidden>
+          <div class="starting-five-strip" id="starting-five-strip"></div>
+          <div class="lineup-system-bar" id="lineup-system-bar" title="点击查看全部五大阵容体系条件与效果"></div>
+        </div>
 
         <div class="toolbar-row">
           <div class="toolbar-left">
             <button class="action-pill-btn" id="btn-auto-lineup">⚡一键上阵</button>
             <button class="action-pill-btn gold" id="btn-upgrade-all">⬆️一键升级</button>
             <button class="action-pill-btn rotate-on" id="btn-auto-rotate" title="首发体力低于25%自动换替补上场">🔄轮换:开</button>
-            <button class="pos-filter-badge hidden" id="pos-filter-badge">🔍 PG ✕</button>
           </div>
           <div class="mult-toggle" id="mult-toggle">
             <button class="mult-btn active" data-mult="1">×1</button>
@@ -240,7 +266,7 @@
             <div class="sc-head">
               <span class="sc-icon">🚀</span>
               <div class="sc-head-text">
-                <div class="sc-title">偏好与版本 <span class="ver-chip" id="settings-ver-chip">v3.1.0</span></div>
+                <div class="sc-title">偏好与版本 <span class="ver-chip" id="settings-ver-chip">v3.2.0</span></div>
                 <div class="sc-sub">音效、震屏开关与在线热更新</div>
               </div>
             </div>
@@ -509,9 +535,10 @@
     <!-- MODAL 9: Level Inherit Confirmation when Replacing Starter -->
     <div class="modal-backdrop hidden" id="inherit-modal">
       <div class="dialog-card inherit-dialog">
-        <h2>🔄 无损替换上阵</h2>
+        <h2>换人对比</h2>
         <p id="inherit-desc">是否将原首发的等级直接免费继承给新球员？</p>
         <div class="inherit-compare" id="inherit-compare"></div>
+        <div id="swap-impact"></div>
         <div class="inherit-actions">
           <button class="big-btn primary" id="btn-inherit-yes">🔄 免费继承等级并上阵</button>
           <button class="big-btn secondary" id="btn-inherit-no">🏀 直接上阵（保留原等级）</button>

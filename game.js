@@ -41,12 +41,12 @@ import { renderGearSVG } from './gearArt.js';
 import { sound } from './audio.js';
 
 const SAVE_KEY = 'legend_pack_league_v6_199_rare';
-const APP_VERSION = '3.1.0';
-const APP_BUILD = 2026121801;
+const APP_VERSION = '3.2.0';
+const APP_BUILD = 2026121901;
 const FALLBACK_CHANGELOG = [
-  '球场视野扩大，战术、对位提示和关键时刻移到场边。点击本场数据查看球员得分分布。',
-  '战术板新增阵容推图、挂机收益和精英攻坚建议，可预览组合、微调后应用。',
-  '最近一次精英关战报随存档保留。对照命中和得分差距调整战术，再战同一关。',
+  '手机首发默认收起，紧凑球员列表支持替补和位置筛选，点「首发」可展开锁位。',
+  '打开「大名单」可按姓名、绰号、球衣号搜索，按战力、品级或体力排序，比赛继续。',
+  '换人前可对比全队战力和阵容体系，分别查看直接上阵与等级继承的效果。',
 ];
 
 let pendingUpdateInfo = null;
@@ -138,6 +138,11 @@ function createInitialState() {
 
 let state = createInitialState();
 let currentPosFilter = 'ALL';
+let benchOnly = false;
+const app = document.getElementById('app');
+const workspace = document.querySelector('.bottom-workspace');
+const rosterQuery = document.getElementById('roster-query');
+const rosterSort = document.getElementById('roster-sort');
 let currentEraFilter = 'ALL';
 let currentCodexEra = 'ALL';
 let currentGearSlotFilter = 'ALL';
@@ -1375,10 +1380,12 @@ function closeMinigameModal() {
   document.getElementById('minigame-modal').classList.add('hidden');
 }
 
-function getTeamComputed() {
+function getTeamComputed(substituteId = null, previewLevel = null) {
+  const swapPos = substituteId && PLAYER_MAP[substituteId].pos;
   let members = POSITIONS.map(pos => {
-    const id = state.lineup[pos];
-    return { id, player: PLAYER_MAP[id], owned: state.roster[id] || makeRosterEntry(), stats: getPlayerStats(id, true) };
+    const id = swapPos === pos ? substituteId : state.lineup[pos];
+    const stats = getPlayerStats(id, true, swapPos === pos ? previewLevel : null);
+    return { id, player: PLAYER_MAP[id], owned: state.roster[id] || makeRosterEntry(), stats };
   });
 
   // Aggregate team-wide Gear ZONE auras + Roguelike Tactic + Dynamic Lineup System bonuses
@@ -2555,7 +2562,7 @@ let uiAccum = 0;
 function mainLoop(now) {
   const rawDt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
-  if (!document.getElementById('tactic-modal').classList.contains('hidden') ||
+  if (pendingInheritSwap || !document.getElementById('tactic-modal').classList.contains('hidden') ||
       (state.stage % 10 === 0 && !document.getElementById('elite-report-modal').classList.contains('hidden'))) {
     requestAnimationFrame(mainLoop);
     return;
@@ -2888,6 +2895,7 @@ function openPlayerDetail(playerId, playSfx = true) {
 
   if (playSfx) sound.playClick();
   document.getElementById('detail-modal').classList.remove('hidden');
+  if (playSfx) document.getElementById('detail-body').scrollTop = 0;
 }
 
 function rollForgedAffix(excludeSeriesId = null, rate = GEAR_DIRECT_FORGE_RATE) {
@@ -4635,6 +4643,7 @@ function renderStartingFiveStrip() {
   const sysBar = document.getElementById('lineup-system-bar');
   if (sysBar) {
     const active = team.sysB?.activeSystems || [];
+    document.getElementById('compact-systems').textContent = `体系 ${active.length}`;
     sysBar.classList.toggle('has-active', active.length > 0);
     const chipsHtml = active.length > 0
       ? active.map(s => `<span class="sys-chip" style="border-color:${s.color}">${s.icon} ${s.name}</span>`).join('')
@@ -4692,21 +4701,11 @@ function renderStartingFiveStrip() {
     div.addEventListener('click', () => {
       sound.playClick();
       currentPosFilter = currentPosFilter === pos ? 'ALL' : pos;
-      renderStartingFiveStrip();
-      renderRosterList();
+      refreshRosterFilters();
     });
     strip.appendChild(div);
   });
-
-  const posBadge = document.getElementById('pos-filter-badge');
-  if (posBadge) {
-    if (currentPosFilter !== 'ALL') {
-      posBadge.textContent = `🔍 ${currentPosFilter}·${POSITION_NAMES[currentPosFilter] || ''} ✕`;
-      posBadge.classList.remove('hidden');
-    } else {
-      posBadge.classList.add('hidden');
-    }
-  }
+  document.getElementById('roster-position').value = currentPosFilter;
 }
 
 function activateClutchTime() {
@@ -4736,36 +4735,44 @@ function requestEquipPlayer(newId) {
   const oldOwned = oldId ? state.roster[oldId] : null;
   const newOwned = state.roster[newId];
 
-  // If replacing a higher-level starter, offer free one-click Level Inheritance!
-  if (oldId && oldId !== newId && oldOwned && oldOwned.level > newOwned.level) {
-    sound.playClick();
-    const oldP = PLAYER_MAP[oldId];
-    pendingInheritSwap = { pos, oldId, newId };
-    document.getElementById('inherit-desc').textContent =
-      `是否将【${oldP.name}】的 Lv.${oldOwned.level} 免费继承给【${newP.name}】？`;
-    document.getElementById('inherit-compare').innerHTML = `
-      <div class="inherit-card-col">
-        ${renderFramedPlayer(oldP, { gradeId: getEffectiveGradeId(oldId) })}
-        <div class="inherit-name">${oldP.name}</div>
-        <div class="inherit-lv">Lv.${oldOwned.level} ➔ Lv.1</div>
-      </div>
-      <div class="inherit-arrow">➔</div>
-      <div class="inherit-card-col">
-        ${renderFramedPlayer(newP, { gradeId: getEffectiveGradeId(newId) })}
-        <div class="inherit-name">${newP.name}</div>
-        <div class="inherit-lv" style="color:#4ade80">Lv.${newOwned.level} ➔ Lv.${oldOwned.level}</div>
-      </div>
-    `;
-    document.getElementById('btn-inherit-yes').textContent = `🔄 继承 Lv.${oldOwned.level} 并上阵`;
-    document.getElementById('inherit-modal').classList.remove('hidden');
-    syncFrameAnimations();
-    return;
-  }
-
+  if (!oldOwned || oldId === newId) return;
   sound.playClick();
-  state.lineup[pos] = newId;
-  saveState();
-  renderAllPanels();
+  pendingInheritSwap = { pos, oldId, newId };
+  const canInherit = oldOwned.level > newOwned.level;
+  const team = getTeamComputed();
+  const direct = getTeamComputed(newId);
+  const changes = [];
+  for (const system of LINEUP_SYSTEMS) {
+    const was = team.sysB.activeSystems.includes(system);
+    const now = direct.sysB.activeSystems.includes(system);
+    if (was !== now) changes.push((now ? '激活' : '失去') + system.name);
+  }
+  const playerCard = (id, role) => `
+    <div class="inherit-card-col">
+      <div class="swap-role">${role} · ${pos}</div>
+      ${renderFramedPlayer(PLAYER_MAP[id], { gradeId: getEffectiveGradeId(id) })}
+      <div class="inherit-name">${PLAYER_MAP[id].name}</div>
+      <div class="inherit-lv">Lv.${state.roster[id].level} · 体力 ${Math.round(getPlayerStamina(id))}%</div>
+    </div>`;
+  document.getElementById('inherit-compare').innerHTML =
+    playerCard(oldId, '首发') + '<div class="inherit-arrow">→</div>' + playerCard(newId, '替补');
+  document.getElementById('inherit-desc').textContent = changes.join(' · ') || '阵容体系保持不变';
+  const impactRow = (label, power) => {
+    const delta = power - team.power;
+    const change = delta ? (delta > 0 ? '+' : '−') + formatPower(Math.abs(delta)) : '持平';
+    return `<div>${label}<b>${formatPower(power)}</b><strong class="${delta < 0 ? 'loss' : ''}">${change}</strong></div>`;
+  };
+  const inherited = canInherit ? getTeamComputed(newId, oldOwned.level) : null;
+  document.getElementById('swap-impact').innerHTML = `
+    <div>当前全队战力<b>${formatPower(team.power)}</b></div>
+    ${inherited ? impactRow('继承后', inherited.power) : ''}
+    ${impactRow('直接上阵', direct.power)}
+    <small>护具各自保留。${canInherit ? `继承后，${PLAYER_MAP[oldId].name} 回到 Lv.1。` : '两人等级均不变。'}</small>`;
+  const inheritBtn = document.getElementById('btn-inherit-yes');
+  inheritBtn.classList.toggle('hidden', !canInherit);
+  inheritBtn.textContent = `继承 Lv.${oldOwned.level} 并上阵`;
+  document.getElementById('inherit-modal').classList.remove('hidden');
+  syncFrameAnimations();
 }
 
 function resolveInheritSwap(inheritLevel) {
@@ -4783,7 +4790,7 @@ function resolveInheritSwap(inheritLevel) {
     newOwned.level = inheritedLv;
     oldOwned.level = 1;
     sound.playUpgrade();
-    showToast(`🔄 无损继承成功！${newP.name} 直接升至 Lv.${inheritedLv} 并上阵！`);
+    showToast(`🔄 ${newP.name} 已继承 Lv.${inheritedLv} 并上阵！`);
   } else {
     sound.playClick();
   }
@@ -4792,18 +4799,102 @@ function resolveInheritSwap(inheritLevel) {
   renderAllPanels();
 }
 
+function matchesRoster(id) {
+  const p = PLAYER_MAP[id];
+  if (!p || (benchOnly && isPlayerOnCourt(id))) return false;
+  if (currentPosFilter !== 'ALL' && p.pos !== currentPosFilter) return false;
+  const query = rosterQuery.value.trim().toLowerCase();
+  if (!query) return true;
+  if (/^#?\d+$/.test(query)) return String(p.num) === query.replace('#', '');
+  return [p.name, p.realName, p.title].some(label => label?.toLowerCase().includes(query));
+}
+
+function refreshRosterFilters() {
+  workspace.scrollTop = 0;
+  renderStartingFiveStrip();
+  renderRosterList();
+}
+
+function setStartersOpen(open) {
+  document.getElementById('starters-panel').hidden = !open;
+  document.getElementById('toggle-starters').setAttribute('aria-expanded', open);
+  workspace.scrollTop = 0;
+}
+
+function setRosterFocus(enabled) {
+  app.classList.toggle('roster-focus', enabled);
+  const toggle = document.getElementById('toggle-roster');
+  toggle.setAttribute('aria-pressed', enabled);
+  toggle.querySelector('span').textContent = enabled ? '看球' : '大名单';
+  document.getElementById('roster-tools').hidden = !enabled;
+  setStartersOpen(!enabled && wideRoster.matches);
+  if (!enabled) {
+    rosterQuery.value = '';
+    rosterSort.value = 'starter';
+  }
+  renderRosterList();
+}
+
+const wideRoster = matchMedia('(min-width: 600px) and (min-height: 600px) and (orientation: landscape), (min-width: 1040px) and (min-height: 600px)');
+function bindRosterControls() {
+  setStartersOpen(wideRoster.matches);
+  wideRoster.addEventListener('change', () => setStartersOpen(wideRoster.matches && !app.classList.contains('roster-focus')));
+  document.getElementById('toggle-starters').onclick = () => {
+    setStartersOpen(document.getElementById('starters-panel').hidden);
+    sound.playClick();
+  };
+  document.getElementById('compact-systems').onclick = openLineupSystemModal;
+  document.getElementById('toggle-roster').onclick = () => {
+    setRosterFocus(!app.classList.contains('roster-focus'));
+    sound.playClick();
+  };
+  document.querySelectorAll('[data-scope]').forEach(btn => btn.onclick = () => {
+    benchOnly = btn.dataset.scope === 'bench';
+    if (!benchOnly) {
+      currentPosFilter = 'ALL';
+      rosterQuery.value = '';
+    }
+    refreshRosterFilters();
+  });
+  document.getElementById('roster-position').onchange = e => {
+    currentPosFilter = e.target.value;
+    refreshRosterFilters();
+  };
+  rosterQuery.oninput = rosterSort.onchange = () => {
+    workspace.scrollTop = 0;
+    renderRosterList();
+  };
+}
+
 function renderRosterList() {
   const list = document.getElementById('roster-list');
   list.innerHTML = '';
 
   const filtered = Object.keys(state.roster)
+    .filter(matchesRoster)
     .map(id => ({ id, player: PLAYER_MAP[id], owned: state.roster[id], stats: getPlayerStats(id, true) }))
-    .filter(it => currentPosFilter === 'ALL' || it.player.pos === currentPosFilter)
     .sort((a, b) => {
-      const ae = state.lineup[a.player.pos] === a.id ? 1 : 0;
-      const be = state.lineup[b.player.pos] === b.id ? 1 : 0;
-      return be - ae || b.stats.power - a.stats.power;
+      const powerDiff = b.stats.power - a.stats.power;
+      if (rosterSort.value === 'power') return powerDiff;
+      if (rosterSort.value === 'grade') return b.stats.gradeObj.rank - a.stats.gradeObj.rank || powerDiff;
+      if (rosterSort.value === 'stamina') return getPlayerStamina(b.id) - getPlayerStamina(a.id) || powerDiff;
+      return Number(isPlayerOnCourt(b.id)) - Number(isPlayerOnCourt(a.id)) || powerDiff;
     });
+
+  document.querySelectorAll('[data-scope]').forEach(btn => {
+    btn.setAttribute('aria-pressed', (btn.dataset.scope === 'bench') === benchOnly);
+  });
+  document.getElementById('roster-count').textContent = `${filtered.length} 人`;
+  const upgrade = document.getElementById('btn-upgrade-all');
+  upgrade.disabled = !filtered.length;
+  upgrade.textContent = benchOnly || currentPosFilter !== 'ALL' || rosterQuery.value.trim() ? '升级筛选项' : '⬆️一键升级';
+  if (!filtered.length) {
+    const empty = document.createElement('button');
+    empty.className = 'roster-empty';
+    empty.textContent = benchOnly && !rosterQuery.value ? '暂无可用替补 · 查看全部' : '没有匹配的球员 · 查看全部';
+    empty.onclick = () => document.querySelector('[data-scope="all"]').click();
+    list.appendChild(empty);
+  }
 
   filtered.forEach(({ id, player, owned, stats }) => {
     const isEquipped = state.lineup[player.pos] === id;
@@ -4830,23 +4921,25 @@ function renderRosterList() {
     card.innerHTML = `
       ${renderFramedPlayer(player, { gradeId: stats.gradeObj.id, zone: Boolean(stats.zoneSeries), lv: owned.level })}
       <div class="roster-meta">
-        <div class="roster-name" style="color:${stats.gradeObj.color}">${player.name}<span class="lv-inline">Lv.${owned.level}</span></div>
+        <div class="roster-head">
+          <span class="roster-name" style="color:${stats.gradeObj.color}">${player.name}</span>
+          <span class="lv-inline">Lv.${owned.level}</span>
+          <span class="roster-trait">${player.pos} · ${player.skill?.name || (player.style === 'three' ? '外线投手' : player.style === 'dunk' ? '内线扣将' : '攻守均衡')}</span>
+        </div>
         <div class="roster-sub-row">
           <span class="ovr-chip">⚡${formatPower(stats.power)}</span>
           <span class="roster-stamina-pill st-${stMod.status}" data-pid="${id}">🔋${stam}%</span>
           ${gearPill}
         </div>
-        <div class="roster-trait">${POSITION_NAMES[player.pos]} · ${player.skill?.name || (player.style === 'three' ? '外线投手' : player.style === 'dunk' ? '内线扣将' : '攻守均衡')}</div>
       </div>
       <div class="roster-actions">
         <button class="card-btn lvlup" data-pid="${id}" ${plan.affordable ? '' : 'disabled'}>⬆️ ${plan.levels > 1 ? `+${plan.levels} ` : ''}${formatMoney(plan.cost)}</button>
         ${
           adv.canAdvance
             ? `<button class="card-btn ${adv.nextTier >= 2 ? 'ssr-btn' : 'ss-btn'}">${adv.nextTier >= 2 ? '👑 进阶SSR' : '🌈 进阶SS'}</button>`
-            : !isEquipped
-            ? `<button class="card-btn equip">上阵</button>`
             : ''
         }
+        ${!isEquipped ? '<button class="card-btn equip">换人</button>' : ''}
       </div>
     `;
 
@@ -5234,7 +5327,7 @@ function renderFusionTab() {
 
 function upgradeAllPlayersRoundRobin() {
   const ids = Object.keys(state.roster)
-    .filter(id => PLAYER_MAP[id] && (currentPosFilter === 'ALL' || PLAYER_MAP[id].pos === currentPosFilter))
+    .filter(matchesRoster)
     .sort((a, b) => {
       const ae = isPlayerOnCourt(a) ? 1 : 0;
       const be = isPlayerOnCourt(b) ? 1 : 0;
@@ -5486,6 +5579,9 @@ function handleRedeemCode() {
     selectedGearUids = [];
     currentPosFilter = 'ALL';
     lastRenderedBossStage = -1;
+    benchOnly = false;
+    rosterQuery.value = '';
+    rosterSort.value = 'starter';
     shootout.streak = 0;
     shootout.mambaZoneBonus = 0;
     shootout.pausedTimer = 0;
@@ -5751,6 +5847,8 @@ function renderAllPanels() {
 }
 
 function switchTab(tabId) {
+  if (tabId !== 'lineup' && app.classList.contains('roster-focus')) setRosterFocus(false);
+  workspace.scrollTop = 0;
   document.querySelectorAll('.bnav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
   document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === `tab-${tabId}`));
   const topSetBtn = document.getElementById('btn-open-settings');
@@ -5804,13 +5902,7 @@ function bindEvents() {
     sound.playClick(); currentCodexEra = btn.dataset.cera; renderCodexEraFilters(); renderCodexTab();
   }));
 
-  const posFilterBadge = document.getElementById('pos-filter-badge');
-  if (posFilterBadge) posFilterBadge.addEventListener('click', () => {
-    sound.playClick();
-    currentPosFilter = 'ALL';
-    renderStartingFiveStrip();
-    renderRosterList();
-  });
+  bindRosterControls();
 
   document.getElementById('btn-auto-lineup').addEventListener('click', () => {
     let lockedCnt = 0;

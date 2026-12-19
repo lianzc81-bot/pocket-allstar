@@ -6,7 +6,7 @@
 
 [![Online Demo](https://img.shields.io/badge/立即开玩-Cloudflare_Pages-f97316?style=for-the-badge&logo=cloudflare&logoColor=white)](https://legend-pack-league.pages.dev)
 [![Android APK](https://img.shields.io/badge/Android_APK-下载安装包-22c55e?style=for-the-badge&logo=android&logoColor=white)](https://github.com/lianzc81-bot/pocket-allstar/releases/latest)
-[![Version](https://img.shields.io/badge/Version-v3.1.0-3b82f6?style=for-the-badge)](./version.json)
+[![Version](https://img.shields.io/badge/Version-v3.2.0-3b82f6?style=for-the-badge)](./version.json)
 [![Players](https://img.shields.io/badge/全明星图鉴-100_位球星-10b981?style=for-the-badge)](./球员名单.md)
 
 [🎮 在线试玩](https://legend-pack-league.pages.dev) · [📱 安卓 APK 下载](https://github.com/lianzc81-bot/pocket-allstar/releases/latest) · [📸 截图预览](#-游戏截图预览) · [📋 100人球员名单](./球员名单.md) · [✨ 核心玩法](#-核心玩法)
@@ -170,6 +170,11 @@ python -m http.server 8080
 ---
 
 ## 📝 近期更新日志
+
+### `v3.2.0`
+- **紧凑阵容**。手机竖屏下首发默认收起。点「首发」展开锁位，点「体系」查看加成。列表支持按位置和替补身份筛选，「升级筛选项」只升级筛选结果。
+- **大名单**。点「大名单」收起球场，比分和关键时刻仍可查看。支持按姓名、绰号和球衣号查找，以及按战力、品级、体力排序。点「看球」回到比赛画面。
+- **换人对比**。点替补的「换人」暂停比赛，查看直接上阵和可选等级继承对全队战力、阵容体系的影响。取消不会变更阵容。
 
 ### `v3.1.0`
 - **场边战术板**。从 15 张卡中自由选配，或预览「阵容推图」「挂机收益」「精英攻坚」三种组合。选卡时暂停比赛，应用后生效，直接关闭则保留原方案。
